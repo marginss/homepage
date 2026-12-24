@@ -5,30 +5,19 @@ function MeadowField(canvas) {
   const gl=canvas.getContext('webgl2',{alpha:true,antialias:false,depth:false,stencil:false});
   if (!gl) return canvasField(canvas);
 
-  const JOINTS=8, STEM=5, STRIDE=8, SLICES=28;
+  const STEM=5, STRIDE=8, SLICES=28;
   const common=`#version 300 es
     precision highp float;
     precision highp sampler2D;
     uniform vec2 screen, grid;
-    uniform sampler2D ridge, brush;
+    uniform sampler2D ridge, brush, air;
     uniform float t;
     vec3 touch(vec2 p) { return (texture(brush,p/grid).rgb*255.-128.)/127.; }
     float crest(float u) { return texture(ridge,vec2(u,.5)).r; }
     float hash(float n) { return fract(sin(n*91.17)*43758.5453); }
-    float value(vec2 p) {
-      vec2 i=floor(p), f=fract(p);
-      f=f*f*(3.-2.*f);
-      vec4 h=fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);
-      return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
-    }
-    // Cloud shadows cross the meadow in perspective, so the patches are wide
-    // and thin near the ridge and open up toward the viewer.
-    float sunlight(vec2 q,float near) {
-      float z=1./(near+.16);
-      vec2 p=vec2((q.x-.5)*screen.x/screen.y*z*.80-.045*t,z*1.25);
-      float n=.60*value(p*vec2(1.,1.7)+11.)+.28*value(p*vec2(2.3,4.1)+3.)+.12*value(p*vec2(6.,9.)+7.);
-      float corner=smoothstep(.50,1.05,near)*(.02+.26*abs(q.x-.5));
-      return smoothstep(.32,.58,n-corner+.09);
+    // Wind now, gust, wind a moment ago and sunlight at one spot of the hill.
+    vec4 weather(vec2 q) {
+      return (texture(air,(q-vec2(-.06,.54))/vec2(1.12,.64))-.5)*3.;
     }
     // Five gouache tones, from the wet teal shade to the pale lit tips.
     vec3 gouache(float v) {
@@ -40,16 +29,7 @@ function MeadowField(canvas) {
     vec3 haze(vec3 c,float near) {
       return mix(c,vec3(.68,.90,.56),.62*(1.-smoothstep(0.,.26,near)));
     }
-    vec2 breeze(vec2 q,float time) {
-      float lane=q.y-.7;
-      float arc=.84*sin(5.3*q.x+9.2*lane-.17*time)+.42*sin(8.7*q.x-6.1*lane+.29*time);
-      float wave=12.2*q.x+11.5*lane+.78*time+arc;
-      float crosswind=18.8*q.x-10.4*lane+1.12*time+.87*sin(.46*wave+1.9);
-      float ripple=35.*q.x+24.*lane+1.94*time+1.35*arc;
-      float gust=sin(6.05*q.x+9.1*lane+.39*time+.5*sin(.12*time+11.*lane));
-      float swell=.69*sin(wave)+.30*sin(crosswind)+.16*sin(ripple);
-      return vec2(swell*(1.+.21*gust),gust);
-    }`;
+`;
   const palette=`
     void pigment(float species,out vec3 pale,out vec3 deep) {
       if(species<1.5)      { pale=vec3(1.,1.,.985); deep=vec3(.76,.83,.97); }
@@ -66,6 +46,42 @@ function MeadowField(canvas) {
       uv=p;
       gl_Position=vec4(2.*p-1.,0.,1.);
     }`;
+  // Wind and light change slowly across the hill. Solving them once per frame
+  // on a coarse grid saves every blade from repeating the same arithmetic.
+  const airFragment=common+`
+    in vec2 uv;
+    out vec4 pixel;
+    vec2 breeze(vec2 q,float time) {
+      float lane=q.y-.7;
+      float arc=.84*sin(5.3*q.x+9.2*lane-.17*time)+.42*sin(8.7*q.x-6.1*lane+.29*time);
+      float wave=12.2*q.x+11.5*lane+.78*time+arc;
+      float crosswind=18.8*q.x-10.4*lane+1.12*time+.87*sin(.46*wave+1.9);
+      float ripple=35.*q.x+24.*lane+1.94*time+1.35*arc;
+      float gust=sin(6.05*q.x+9.1*lane+.39*time+.5*sin(.12*time+11.*lane));
+      float swell=.69*sin(wave)+.30*sin(crosswind)+.16*sin(ripple);
+      return vec2(swell*(1.+.21*gust),gust);
+    }
+    float value(vec2 p) {
+      vec2 i=floor(p), f=fract(p);
+      f=f*f*(3.-2.*f);
+      vec4 h=fract(sin(vec4(0.,1.,57.,58.)+dot(i,vec2(1.,57.)))*43758.5453);
+      return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y);
+    }
+    // Cloud shadows cross the meadow in perspective, so the patches are wide
+    // and thin near the ridge and open up toward the viewer.
+    float sunlight(vec2 q,float near) {
+      float z=1./(near+.16);
+      vec2 p=vec2((q.x-.5)*screen.x/screen.y*z*.80-.045*t,z*1.25);
+      float n=.60*value(p*vec2(1.,1.7)+11.)+.28*value(p*vec2(2.3,4.1)+3.)+.12*value(p*vec2(6.,9.)+7.);
+      float corner=smoothstep(.50,1.05,near)*(.02+.26*abs(q.x-.5));
+      return smoothstep(.32,.58,n-corner+.09);
+    }
+    void main() {
+      vec2 q=vec2(-.06,.54)+uv*vec2(1.12,.64);
+      float top=crest(clamp(q.x,0.,1.));
+      float near=clamp((q.y-top-.004)/(1.13-top),0.,1.);
+      pixel=vec4(breeze(q,t),breeze(q,t-.34).x,sunlight(q,near))/3.+.5;
+    }`;
   // The thatch between the stems. It is only seen through gaps.
   const groundFragment=common+`
     in vec2 uv;
@@ -75,34 +91,35 @@ function MeadowField(canvas) {
       float d=(q.y-crest(q.x))*screen.y;
       float cover=smoothstep(1.,4.,d);
       float near=clamp(d/screen.y/(1.13-crest(q.x)),0.,1.);
-      vec3 c=haze(gouache(.12+.40*sunlight(q,near)),near);
+      vec3 c=haze(gouache(.12+.40*weather(q).w),near);
       pixel=vec4(c*cover,cover);
     }`;
   const bladeVertex=common+`
     layout(location=0) in vec4 plant; // root (CSS px), length, half width
     layout(location=1) in vec4 habit; // lean, droop, seed, nearness
     uniform float pixels;
+    uniform int last;
+    uniform bool stirred;
     out float tone;
     out vec2 leaf;      // height along the blade, distance from the midrib
-    flat out vec2 kind; // nearness, coolness
+    out vec4 wash;      // haze and cool light to add, share of the paint to keep
     out float halfWidth, rim, roll;
     void main() {
-      const int last=${JOINTS};
       int joint=gl_VertexID/2;
       float edge=float(gl_VertexID%2)*2.-1.;
       float along=float(joint)/float(last);
       float seed=habit.z, near=habit.w;
       vec2 root=plant.xy, q=root/screen;
 
-      float delay=.35*hash(seed+1.7);
-      vec2 wind=breeze(q,t-delay);
-      vec2 later=breeze(q,t-delay-.34);
+      vec4 now=weather(q);
+      float lag=now.z-now.x;
+      vec2 wind=now.xy+vec2(lag*hash(seed+1.7),0.);
       vec2 reach=plant.z*.55*vec2(sin(habit.x),-cos(habit.x));
-      vec3 press=.45*touch(root+reach)+.55*touch(root+1.6*reach);
+      vec3 press=stirred ? .45*touch(root+reach)+.55*touch(root+1.6*reach) : vec3(0.);
       float push=mix(press.x,press.z,.34);
       float flutter=sin(t*(2.1+2.4*hash(seed+5.))+seed*40.)*(.018+.030*abs(wind.x));
       float sway=-(.23*wind.x+.08*wind.y)*(1.-.7*abs(push));
-      float whip=-.20*(later.x-wind.x)+flutter;
+      float whip=-.20*lag+flutter;
       float length_=plant.z*(1.-.30*abs(press.y));
 
       vec2 p=root, dir=vec2(0.,-1.);
@@ -126,7 +143,7 @@ function MeadowField(canvas) {
 
       // Blades share the light of their patch, then vary a little like
       // neighbouring brush strokes. The root sinks into the mass below.
-      float sun=sunlight(q,near);
+      float sun=now.w;
       float a=hash(seed+11.), b=hash(seed+13.);
       tone=.13+.47*sun+.34*(b-.5)*mix(.6,1.,near)+(.12+.16*sun)*(along*1.5-.5)
         +.07*wind.x*along-.12*abs(push);
@@ -136,28 +153,37 @@ function MeadowField(canvas) {
       float cool=step(.80,a)*(1.-.55*sun);
       roll=sin(spin);
       leaf=vec2(along,side);
-      kind=vec2(near,cool);
+      float air=.62*(1.-smoothstep(0.,.26,near)), chill=.55*cool;
+      wash=vec4(mix(vec3(.36,.73,.60)*(.45+.95*tone)*chill,vec3(.68,.90,.56),air),(1.-chill)*(1.-air));
       gl_Position=vec4(2.*p.x/screen.x-1.,1.-(p.y/screen.y-.58)*(2./.42),0.,1.);
     }`;
-  const bladeFragment=common+`
+  const bladeFragment=`#version 300 es
+    precision mediump float;
+    uniform sampler2D ramp;
     in float tone;
     in vec2 leaf;
-    flat in vec2 kind;
-    in float halfWidth, rim, roll;
+    in vec4 wash;
+    in highp float halfWidth, rim;
+    in float roll;
     out vec4 pixel;
     void main() {
-      // Integrate both edges, so a tip thinner than a pixel fades smoothly.
-      float cover=smoothstep(-rim,rim,leaf.y+halfWidth)-smoothstep(-rim,rim,leaf.y-halfWidth);
-      float across=clamp(leaf.y/max(halfWidth,.01),-1.,1.);
+      // Share of the pixel that lies on the ribbon. A tip thinner than a pixel
+      // fades smoothly instead of flickering.
+      highp float side=leaf.y;
+      float cover=clamp((min(side+rim,halfWidth)-max(side-rim,-halfWidth))/(2.*rim),0.,1.);
       // A folded leaf is two flat tones that meet at the midrib.
-      float fold=smoothstep(-.18,.18,across*(roll>=0.?1.:-1.)+.5*roll);
-      float v=tone+(fold-.5)*.13;
-      // Pull the gradient into steps, as if laid down in single strokes.
-      float level=v*7.;
-      v=mix(v,(floor(level)+smoothstep(.30,.70,fract(level)))/7.,.75);
-      vec3 c=gouache(clamp(v,0.,1.));
-      c=mix(c,vec3(.36,.73,.60)*(.45+.95*v),.55*kind.y);
-      pixel=vec4(haze(c,kind.x),cover);
+      float across=side/max(halfWidth,.01)*(roll>=0.?1.:-1.)+.5*roll;
+      float fold=clamp(across*2.8,-.5,.5);
+      pixel=vec4(texture(ramp,vec2(tone+fold*.13,.5)).rgb*wash.a+wash.rgb,cover);
+    }`;
+  // The paint ramp in short steps, as if laid down in single strokes.
+  const rampFragment=common+`
+    in vec2 uv;
+    out vec4 pixel;
+    void main() {
+      float level=uv.x*7.;
+      float v=mix(uv.x,(floor(level)+smoothstep(.30,.70,fract(level)))/7.,.75);
+      pixel=vec4(gouache(clamp(v,0.,1.)),1.);
     }`;
 
   // A flower is a bending stem and a tilted disc in one strip. It follows the
@@ -166,6 +192,7 @@ function MeadowField(canvas) {
     layout(location=0) in vec4 plant; // root (CSS px), stem length, head radius
     layout(location=1) in vec4 habit; // lean, species, seed, nearness
     uniform float pixels;
+    uniform bool stirred;
     out vec2 at;
     out float unit, lit;
     flat out vec4 kind; // species, seed, nearness, head
@@ -175,14 +202,15 @@ function MeadowField(canvas) {
       bool head=id>2*joints+2;
       float seed=habit.z, near=habit.w;
       vec2 root=plant.xy, q=root/screen;
-      vec2 wind=breeze(q,t-.35*hash(seed+1.7));
-      vec2 later=breeze(q,t-.35*hash(seed+1.7)-.34);
+      vec4 now=weather(q);
+      float lag=now.z-now.x;
+      vec2 wind=now.xy+vec2(lag*hash(seed+1.7),0.);
       vec2 reach=plant.z*.55*vec2(sin(habit.x),-cos(habit.x));
-      vec3 press=.45*touch(root+reach)+.55*touch(root+1.6*reach);
+      vec3 press=stirred ? .45*touch(root+reach)+.55*touch(root+1.6*reach) : vec3(0.);
       float push=mix(press.x,press.z,.34);
       float nod=sin(t*(1.5+1.1*hash(seed+5.))+seed*40.)*(.02+.04*abs(wind.x));
       float sway=-(.20*wind.x+.07*wind.y)*(1.-.7*abs(push));
-      float whip=-.18*(later.x-wind.x)+nod;
+      float whip=-.18*lag+nod;
 
       int joint=head?joints:min(id,2*joints+1)/2;
       vec2 p=root, dir=vec2(0.,-1.);
@@ -193,7 +221,7 @@ function MeadowField(canvas) {
         dir=vec2(sin(angle),-cos(angle));
         if(j<joint) p+=dir*plant.z*(1.-.30*abs(press.y))/float(joints);
       }
-      lit=sunlight(q,near);
+      lit=now.w;
       kind=vec4(habit.y,seed,near,head?1.:0.);
       if(head) {
         int corner=max(id-2*joints-4,0);
@@ -337,19 +365,20 @@ function MeadowField(canvas) {
     return id;
   }
 
-  let bg,mesh,bloom,petal,finish,scene,buffer,loose,plants,slices=[],blooms=[],petals=[],land,brush,clock=null,count=0;
-  let quality=1, slow=0, seen=0, stamp=0;
-  const BRUSH=0, RIDGE=1, SCENE=2;
+  let sky,skyMap,bg,mesh,bloom,petal,finish,scene,buffer,loose,plants,slices=[],blooms=[],petals=[],land,brush,clock=null,count=0;
+  let quality=1, samples=2900000, least=1;
+  const BRUSH=0, RIDGE=1, SCENE=2, AIR=3, RAMP=4, MAP=[256,128];
 
   // Sow the hill. Blades shrink and crowd together with distance. Low
   // frequency noise gives neighbours a shared height and direction.
   function sow() {
     const {w,h,ridge}=land, {random,noise,smooth}=MeadowLand;
     const next=random(7);
-    count=Math.round(Math.min(90000,Math.max(12000,36000*w/h))*quality);
-    const order=new Array(count);
+    const full=Math.round(Math.min(90000,Math.max(12000,36000*w/h)));
+    count=Math.round(full*quality);
+    let order=new Array(full);
     const far=.15, span=1-far, broad=1/Math.sqrt(quality);
-    for(let i=0;i<count;i++) {
+    for(let i=0;i<full;i++) {
       // Inverse sampling keeps the density in step with the blade size.
       const r=next(), s=far*r/(1-r*span);
       const near=.55*s+.45*Math.min(1,r*r*1.02);
@@ -366,7 +395,8 @@ function MeadowField(canvas) {
       const droop=(lean<0?-1:1)*(.25+1.25*next()*next()+.45*tuft);
       order[i]=[x,y,length,width,lean,droop,next(),near];
     }
-    order.sort((a,b)=>a[1]-b[1]);
+    // Thinning keeps the first plants, so the hill does not rearrange itself.
+    order=order.slice(0,count).sort((a,b)=>a[1]-b[1]);
     const flowers=blooms=scatter(next);
     petals=[];
     // Blades and flowers use different programs. Alternating them in thin
@@ -380,7 +410,10 @@ function MeadowField(canvas) {
       const y=end<count ? order[end][1] : Infinity;
       let k=j;
       while(k<flowers.length && flowers[k][1]<y) k++;
-      slices.push([i,end-i,count+j,k-j]);
+      // Short distant blades look the same with fewer joints.
+      let tall=0;
+      for(let m=i;m<end;m++) tall=Math.max(tall,order[m][2]);
+      slices.push([i,end-i,count+j,k-j,Math.min(7,Math.max(3,Math.round(1.6+tall/22)))]);
       i=end; j=k;
     }
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
@@ -412,6 +445,7 @@ function MeadowField(canvas) {
     return list.sort((a,b)=>a[1]-b[1]);
   }
   function setup() {
+    sky=program(groundVertex,airFragment);
     bg=program(groundVertex,groundFragment);
     mesh=program(bladeVertex,bladeFragment);
     bloom=program(flowerVertex,flowerFragment);
@@ -433,11 +467,27 @@ function MeadowField(canvas) {
     scene=gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
     gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,target,0);
+    // Half floats keep the slow sway free of steps where they are supported.
+    const fine=gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+    const map=texture(AIR);
+    gl.texImage2D(gl.TEXTURE_2D,0,fine ? gl.RGBA16F : gl.RGBA8,MAP[0],MAP[1],0,gl.RGBA,fine ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE,null);
+    skyMap=gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER,skyMap);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,map,0);
     gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    const strip=texture(RAMP);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,512,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    const once=gl.createFramebuffer(), paint=program(groundVertex,rampFragment);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,once);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,strip,0);
+    gl.viewport(0,0,512,1);
+    gl.useProgram(paint.p);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    gl.deleteFramebuffer(once);
     gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
-    for(const pass of [bg,mesh,bloom,petal,finish]) {
+    for(const pass of [sky,bg,mesh,bloom,petal,finish]) {
       gl.useProgram(pass.p);
-      for(const [name,unit] of [['brush',BRUSH],['ridge',RIDGE],['scene',SCENE]]) {
+      for(const [name,unit] of [['brush',BRUSH],['ridge',RIDGE],['scene',SCENE],['air',AIR],['ramp',RAMP]]) {
         if(pass[name]) gl.uniform1i(pass[name],unit);
       }
     }
@@ -445,12 +495,13 @@ function MeadowField(canvas) {
   function setScene(map,b) {
     land=map; brush=b;
     const {w,h}=land;
-    const ratio=Math.min(2,Math.max(1,devicePixelRatio||1),Math.max(1,Math.sqrt(5400000/(w*h))));
+    // The grass is softened anyway, so samples beyond this budget show nothing.
+    const ratio=Math.min(2,Math.max(1,devicePixelRatio||1),Math.max(least,Math.sqrt(samples/(w*h))));
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*.42*ratio);
     gl.activeTexture(gl.TEXTURE0+RIDGE);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,land.ridge.length,1,0,gl.RED,gl.FLOAT,land.ridge);
-    for(const pass of [bg,mesh,bloom,petal]) {
+    for(const pass of [sky,bg,mesh,bloom,petal]) {
       gl.useProgram(pass.p);
       gl.uniform2f(pass.screen,w,h);
       if(pass.grid) gl.uniform2f(pass.grid,b.cols*b.pitch,b.rows*b.pitch);
@@ -465,21 +516,22 @@ function MeadowField(canvas) {
     sow();
     b.dirty=true;
     clock=null;
-    seen=slow=0;
     canvas.dataset.renderer='webgl2';
   }
-  // Thin the meadow on hardware that cannot hold the 30 fps cadence.
-  function pace() {
-    const now=performance.now(), gap=now-stamp;
-    stamp=now;
-    if(gap>400 || ++seen<20) return;
-    slow+=gap>50 ? 1 : -.5;
-    if(slow<0) slow=0;
-    if(slow>24 && quality>.3) {
-      quality*=.6;
-      seen=slow=0;
-      sow();
-    }
+  // Lighter settings for slower hardware. Fewer blades grow a little wider, so
+  // the hill stays closed.
+  function setQuality(density,budget,floor) {
+    quality=density;
+    samples=budget;
+    least=floor;
+    if(land) setScene(land,brush);
+  }
+  // Integrated and mobile graphics share memory with the rest of the machine.
+  function modest() {
+    const info=gl.getExtension('WEBGL_debug_renderer_info');
+    const name=String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    if(/nvidia|geforce|quadro|radeon (rx|pro)|\barc\b/i.test(name)) return false;
+    return /intel|radeon|vega|mesa|llvmpipe|swiftshader|basic render|mali|adreno|powervr/i.test(name);
   }
   // A hard swipe knocks petals off the flowers it actually hits.
   const PETALS=70;
@@ -529,27 +581,33 @@ function MeadowField(canvas) {
   function draw(time) {
     if(gl.isContextLost()) return;
     const dt=clock===null ? 0 : Math.min(.1,Math.max(0,time-clock));
-    if(time!==clock) pace();
     clock=time;
     if(brush.dirty) {
       gl.activeTexture(gl.TEXTURE0+BRUSH);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,brush.cols,brush.rows,0,gl.RGB,gl.UNSIGNED_BYTE,brush.texture);
       brush.dirty=false;
     }
+    gl.bindFramebuffer(gl.FRAMEBUFFER,skyMap);
+    gl.viewport(0,0,MAP[0],MAP[1]);
+    gl.useProgram(sky.p);
+    gl.uniform1f(sky.t,time);
+    gl.drawArrays(gl.TRIANGLES,0,3);
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
     gl.useProgram(bg.p);
-    gl.uniform1f(bg.t,time);
     gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.BLEND);
-    for(const {p,t} of [mesh,bloom]) {
+    for(const {p,t,stirred} of [mesh,bloom]) {
       gl.useProgram(p);
       gl.uniform1f(t,time);
+      gl.uniform1i(stirred,brush.active ? 1 : 0);
     }
     gl.bindVertexArray(plants);
     gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-    for(const [blade,blades,flower,flowers] of slices) {
-      pass(mesh,2*JOINTS+2,blade,blades);
+    for(const [blade,blades,flower,flowers,joints] of slices) {
+      gl.useProgram(mesh.p);
+      gl.uniform1i(mesh.last,joints);
+      pass(mesh,2*joints+2,blade,blades);
       pass(bloom,2*STEM+8,flower,flowers);
     }
     drift(dt);
@@ -567,7 +625,7 @@ function MeadowField(canvas) {
     setScene(land,brush);
     draw(time||0);
   });
-  return {gpu:true,setScene,draw,shed};
+  return {gpu:true,modest:modest(),setScene,setQuality,draw,shed};
 }
 
 // Canvas 2D keeps the projected stems and the brush.

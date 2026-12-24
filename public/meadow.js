@@ -13,13 +13,46 @@
 
   let landscape, brush, area, pointer=null, contact=null;
   let gust=null;
-  let time=0, previous=0, due=0, raf=0, pixelRatio=0;
+  let tick=0, time=0, previous=0, due=0, raf=0, pixelRatio=0;
   const strokes=[];
   const weather=world.querySelector('.weather');
   const ink=SkyInk(world.querySelector('.symbols'));
   const field=MeadowField(world.querySelector('.field'));
   const sky=MeadowSky(weather,world.querySelector('.ridges'));
   const assets=Promise.all([MeadowLand.load(field.gpu),sky.load()]);
+  // From full detail to the lightest meadow that still looks closed:
+  // share of the blades, grass samples, lowest sampling ratio, sky samples.
+  const LEVELS=[[1,2900000,1,5200000],[.7,2000000,1,3000000],[.5,1400000,.75,2000000],[.35,900000,.5,1400000]];
+  let level=field.modest ? 1 : 0;
+  function apply() {
+    const [blades,grass,least,clouds]=LEVELS[level];
+    field.setQuality?.(blades,grass,least);
+    sky.setQuality(clouds,least);
+    ink.setQuality(clouds,least);
+  }
+  apply();
+  // Step down when frames keep arriving late. Never step up again, so the
+  // picture cannot flicker between two levels.
+  let last=0, watched=0, late=0, span=0;
+  function watch(now) {
+    const gap=now-last;
+    last=now;
+    if (gap>250) { watched=late=span=0; return; }
+    watched++;
+    if (gap>22) late++;
+    span+=gap;
+    if (span<1200) return;
+    if (late>watched*.3 && level<LEVELS.length-1) {
+      level++;
+      apply();
+      const {w,h}=landscape;
+      sky.setScene(w,h);
+      sky.draw(time);
+      if (ink.input) ink.setScene(w,h,weather);
+      last=0;
+    }
+    watched=late=span=0;
+  }
   function size() {
     area=world.getBoundingClientRect();
     const w=Math.round(area.width), h=Math.round(area.height);
@@ -60,7 +93,9 @@
   function frame(now) {
     raf=0;
     if (reduced || document.hidden) return;
+    watch(now);
     const ambient=now+.6>=due;
+    let fresh=false;
     if (gust) blow(now);
     if (ambient || brush.active || strokes.length) {
       const dt=Math.min(.083,Math.max(0,(now-previous)/1000));
@@ -70,11 +105,13 @@
       if (ambient) {
         due+=interval;
         if (due<=now) due=now+interval;
-        sky.draw(time);
+        // The clouds crawl, so every second step is enough for them.
+        fresh=tick++%2===0;
+        if (fresh) sky.draw(time);
       }
       field.draw(time);
     }
-    ink.draw(now,time,ambient);
+    ink.draw(now,time,ambient,fresh);
     raf=requestAnimationFrame(frame);
   }
   function playback(event) {

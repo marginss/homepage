@@ -125,10 +125,11 @@ function MeadowSky(weather,ridges) {
     };
   }
 
-  let renderClouds,span,start,last=0;
+  let budget=6500000, least=1, renderClouds,span,start,last=0;
+  function setQuality(pixels,floor) { budget=pixels; least=floor; }
   function setScene(w,h) {
     if(!renderClouds) renderClouds=cloudRenderer();
-    const ratio=Math.min(Math.max(1,devicePixelRatio||1),2,Math.max(1,Math.sqrt(6500000/(w*h))));
+    const ratio=Math.min(Math.max(1,devicePixelRatio||1),2,Math.max(least,Math.sqrt(budget/(w*h))));
     const W=weather.width=ridges.width=Math.round(w*ratio);
     const fullHeight=h*ratio;
     weather.height=Math.max(1,Math.round(.8*fullHeight));
@@ -175,5 +176,5 @@ function MeadowSky(weather,ridges) {
     renderClouds=cloudRenderer();
     draw(last);
   });
-  return {load,setScene,draw};
+  return {load,setScene,setQuality,draw};
 }

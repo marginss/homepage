@@ -97,9 +97,9 @@ svg { display: block; flex-shrink: 0; }
 .hero::after {
   content: "";
   position: absolute;
-  inset: 0;
+  inset: 82% 0 0;
   pointer-events: none;
-  background: linear-gradient(0deg, #063a1a99, #0a4a1c40 8%, transparent 18%);
+  background: linear-gradient(0deg, #063a1a99, #0a4a1c40 44%, transparent);
 }
 
 .social, .toolbar, #reopen {

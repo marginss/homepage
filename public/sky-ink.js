@@ -239,10 +239,12 @@ function SkyInk(surface) {
     }
     painted=active;
   }
+  let budget=6500000, least=1;
+  function setQuality(pixels,floor) { budget=pixels; least=floor; }
   function setScene(w,h,weather) {
     sky={w,h,weather};
     buildGrid(w,h,weather);
-    scale=Math.min(coarse ? (Math.min(w,h)<500 ? 1.25 : 1.5) : 2,devicePixelRatio || 1);
+    scale=Math.min(coarse ? (Math.min(w,h)<500 ? 1.25 : 1.5) : 2,devicePixelRatio || 1,Math.max(least,Math.sqrt(budget/(w*h))));
     const height=Math.ceil(h*.60);
     surface.width=Math.round(w*scale);
     surface.height=Math.round(height*scale);
@@ -259,7 +261,7 @@ function SkyInk(surface) {
     paintAmbient(0,true);
     paint(false);
   }
-  function draw(now,time,ambientFrame) {
+  function draw(now,time,ambientFrame,skyFrame) {
     if(!flow) return;
     const dt=previous ? Math.min(.05,Math.max(0,(now-previous)/1000)) : 0;
     previous=now;
@@ -267,7 +269,7 @@ function SkyInk(surface) {
     const active=flow.active();
     // The clouds drift, so refresh their colours while a trail is visible.
     // The sky was drawn earlier in this frame and can still be read.
-    if(active && ambientFrame && now-sampled>200) {
+    if(active && skyFrame && now-sampled>200) {
       palette=sampler(sky.weather,sky.w,sky.h*.8);
       sampled=now;
     }
@@ -279,5 +281,5 @@ function SkyInk(surface) {
     previous=0;
     if(painted) paint(false);
   }
-  return {setScene,draw,reset,get input(){return flow;}};
+  return {setScene,setQuality,draw,reset,get input(){return flow;}};
 }
