@@ -9,7 +9,126 @@
   <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <link rel="shortcut icon" href="favicon.ico">
   <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="home.css">
+  <style>
+    @font-face {
+      font-family: Geist;
+      font-style: normal;
+      font-weight: 100 900;
+      font-display: block;
+      src: url("geist.woff2?v=1") format("woff2");
+    }
+
+    :root {
+      color-scheme: dark;
+      --paper: #fff9ec;
+      --ink: #1d2e60;
+      --ink-soft: #55628a;
+      --loud: #cf3f2a;
+      --loud-deep: #a92f1d;
+      --gutter: clamp(24px, 4vw, 72px);
+      --ease: cubic-bezier(.2,.72,.24,1);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { background: #225cc8; }
+    body, h1, h2, h3, p { margin: 0; }
+    body {
+      color: #fff;
+      font: 400 16px/1.45 Geist, system-ui, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    a { text-decoration: none; color: inherit; }
+    button {
+      appearance: none;
+      background: none;
+      border: none;
+      color: inherit;
+      font: inherit;
+      padding: 0;
+      cursor: pointer;
+    }
+    button, a { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+    :focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+    svg { display: block; flex-shrink: 0; }
+
+    .desktop {
+      --inset: clamp(16px, 1.8vw, 32px);
+      --north: calc(var(--inset) + env(safe-area-inset-top));
+      --south: calc(64px + env(safe-area-inset-bottom));
+      position: relative;
+      height: 100vh;
+      height: 100dvh;
+      isolation: isolate;
+      overflow: hidden;
+      /* A soft picture of the finished scene. It fills the page from the first
+         paint until the live meadow fades in over it. */
+      background: #225cc8 url("data:image/webp;base64,UklGRigGAABXRUJQVlA4IBwGAADwLQCdASqgAGQAPlUkjUUjqqEcGt5YqAVEoAshXmWX6F/ufNPun+13fDnPKP+C7qPrd/T2+93fSdb8wnUJ1FUOfB/cgAXerwUrGj1cB/s25ZxqYbK0r+4N7bzzOuOk4PAw972L+736n3Qfe7z344v/rga2zAwX8TysbqtUd++oIFtNCLHYahoQVkiwep9auz3iVu2HNRtaaFMhL/jJU4KKTPr0FZGPoFAB/StQvul6eM6pZyE24+RgBgwiKDDNqg8YX1z+tAsqiQ9Rbi7W6tiaoKDlsVz4vmGabSeVVSDlOBN61RcVvejGylsigeMykQQHm8F65NEhmy17QZeT/dTtDqEzbATrMMOuDTYQxrA7OdETHIhz7vNhjkDJmNegIono8MGzOP8PAHj8xpG2DmnIqThlWKL/Ygv1SprapHVaiitskeWVrGFiD2V8KGGGQrgm1A/bCThcbZ7ETPvZ41HqR+TidxTFqrqs/s5f0K4jFl8vfd3+nW6AAP7wU+zh7ZAG6yS62U1/gQttvfFVfvDlEswkymHN7R/WW6mBvljGsddIhD7jDoLW88lQbeDjn6sTrYR0NAF7tdu/6vvaHDjIr5sbv3z7UQWRyjjjtGhYJQdhR9gbR/ppA1+D5Zjd4+hFD3Uo3RrNRsUrG84VDPJR2wQpHOVqqIaTq+tuDtVtQjeDTyFi4ooeOwVGNkdXbKeNFNkVgw1M8cCtawAKeHSjf34lAND0oRR814b2sH8p1QA+1iplaxYquEgciSBGT1OXfNiVCuNgpat6ViT484Q57k+jpMRf23ZSOr5lkKHiNj7tHuAOQL6vaqSAnRw0faVHqwr2E/mE1Wpf/wetBqordHV8MZ2IfovDlQq+kPAD6jDdcqVQ1EbCUoGXp4t4Me3SIw6TRNhhXf0VzCpyxPjNf2L7SEjhShlHEkpdECeIb+rDZSLPw+qMa7iJH2dTAYIxy0P4L37d2P20U9WK4Fs9MPsaGMcot4iYgnpgjICGeGK3D6L6+BYC/pkxxSz2cjiESfJYnMcG/RnIQOUSyf2oeebg9yW2DHOY8t7ureZycfPbvrko1K42mmAtzzEJ4a/xjN98MSdicoFDpkO2vcu/IP0liCQuMm1dIln5mOskSUWlkkm02ALcrBFzUDsfsPj7oQJ4T2JfgfcnsdliCPYeDHVL49qHznMl30RyKrp6Bnh8k0kkune289CbvolT/zfLp0ukZq3ZKRuiGvpd3BkVu2eRzjUN/zs8JMr2FKOb303Xv3SaPyo/UrsC0FWdFrs4U+bMHyfSNOLgsios+GF6RnfVsg49bJm+yyn6W50uuhhwvT+DRumonrnvcb6WMiF4fayMeYKtPmctSIgqw+QDUu4NzyLpu0jjisINj0ILsdgJnD8LQtbOPmZ93pMGXiQU0vk0H2qO003B1hVlWuf4/v+AbiSudxvpjXwQU+78iJ/3eD+MkWwtsAOEhmMJzou8WlkPngC887E0rP3bVfY2xO82vuYcRLXhM/a5aNvUAYoZ14Z9GRn2/i8580BkjWNxIkqsQdCadurZkM9mg7UEL76/MibuMbMPar2srlgQjZU8TP05vLU3QzN2cUijaL+g6BWoidHBrVp8VBUG36in0Z++iw0gtXzhIKIEnZjplbcD415GSYeNsRb+HLjPS1W7jWcTFveyjw4GDzQdht1pt+zYre4ETESlq/En77OA+F66Atld1NULyI2SzxMv2Fl+riBnnWRLdZD+BUgPfUQaux4kiR2vl3yqJC1wKRZmZzeQufN6zT8n4eGGynMiSvwKgXJdolGkSmoCiK8ptJoC8OSGH2FhPpFkevRXRmFFQnbpmdZgQU/jV8z7ZaZ+Ly/LIg6zT8Vh35iX1rEn34BzBGpox+LM5FSvqIW7zPEOu3UXkfuGWNarf7kW9g0l84I+Tl6uZj0F2K0khYWaYevrirsCNLTGN9xMJme/JOEBDrSMwG0uWR8QtQbNGjuD0Hz9IKET4Wk5T/0hBuDy+LNcXKEyDDF5soF9JJhh5c+qLBwjiXC7/rbslRrwBIUQUwPAkO7JWsskcDAoxAkrw+VDHnNPoBBG7Sn7IAAA") 0 0 / 100% 100% no-repeat;
+    }
+    @media (orientation: portrait) {
+      .desktop { background-image: url("data:image/webp;base64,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"); }
+    }
+    .hero, .weather, .ridges {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+    .hero {
+      z-index: -1;
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .hero > * { pointer-events: none; }
+    .weather { height: 80%; }
+    /* An undrawn canvas is black, so each one stays hidden until its first frame. */
+    .hero canvas { transition: opacity .6s ease-out; }
+    .hero:not(.ready) canvas { opacity: 0; }
+    .word {
+      position: absolute;
+      left: 5.2%;
+      width: 89.6%;
+      height: clamp(9%, 24.7vw, 42%);
+      top: var(--baseline, 72.3%);
+      transform: translateY(-73.076923%);
+      transition: transform .75s cubic-bezier(.5, 0, .2, 1);
+      fill: #fff;
+      overflow: visible;
+      font-size: 246px;
+      font-weight: 615;
+      letter-spacing: -10px;
+      filter: drop-shadow(0 2px 14px rgba(16, 52, 140, .38));
+    }
+    .field {
+      position: absolute;
+      left: 0;
+      bottom: 0;
+      width: 100%;
+      height: 42%;
+    }
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 82% 0 0;
+      pointer-events: none;
+      background: linear-gradient(0deg, #063a1a99, #0a4a1c40 44%, transparent);
+    }
+    @media (min-aspect-ratio: 25/16) { .word { top: var(--baseline, 71.9%); } }
+    @media (orientation: portrait) { .word { top: var(--baseline, 72.9%); } }
+    @media (max-width: 640px) {
+      /* Natural letter proportions, rooted just below the ridge. */
+      .word { left: 3.5%; width: 93%; height: min(24.8vw, 40%); transform: translateY(-77%); }
+    }
+    @media (max-height: 260px) { .word { height: 29%; } }
+    /* Opening the projects lowers the name behind the hill to clear the sky. */
+    .projects-open .word { transform: translateY(8%); }
+    /* Controls wait for home.css. */
+    .workspace, #footer { visibility: hidden; }
+  </style>
+  <link rel="stylesheet" href="home.css" media="print" onload="this.media='all'">
+  <noscript><link rel="stylesheet" href="home.css"></noscript>
   <link rel="preload" href="clouds.webp?v=2" as="image" type="image/webp" fetchpriority="high">
   <link rel="preload" href="geist.woff2?v=1" as="font" type="font/woff2" crossorigin>
 </head>
