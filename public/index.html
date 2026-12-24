@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1a42aa">
+  <title>marginss</title>
+  <meta name="description" content="Projects by marginss in an interactive ASCII meadow.">
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="shortcut icon" href="favicon.ico">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="home.css">
+  <link rel="preload" href="clouds.webp?v=2" as="image" type="image/webp" fetchpriority="high">
+  <link rel="preload" href="geist.woff2?v=1" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+  <div class="desktop" id="top">
+    <div class="hero" aria-hidden="true">
+      <canvas class="weather"></canvas>
+      <canvas class="ridges"></canvas>
+      <canvas class="symbols"></canvas>
+      <svg class="word" viewBox="0 -190 1000 260" preserveAspectRatio="none">
+        <text x="-17" y="0" textLength="1029" lengthAdjust="spacingAndGlyphs">marginss</text>
+      </svg>
+      <canvas class="field"></canvas>
+    </div>
+    <main class="workspace">
+      <h1 class="visually-hidden">marginss</h1>
+      <section id="projects" class="panel" aria-labelledby="projects-title" hidden>
+        <div class="toolbar">
+          <h2 id="projects-title">Selected Projects</h2>
+          <div class="view-switch" role="group" aria-label="Project view" hidden>
+            <button type="button" aria-label="Stack" title="Stack" aria-controls="project-stage" aria-pressed="true" data-view="stack">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="3" y="5.5" width="10.5" height="12" rx="2"/><path d="M7 5.5V4a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-1.5"/></svg>
+            </button>
+            <button type="button" aria-label="Grid" title="Grid" aria-controls="project-stage" aria-pressed="false" data-view="grid">
+              <svg aria-hidden="true" viewBox="0 0 20 20"><rect x="2.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="2.5" width="6" height="6" rx="1.5"/><rect x="2.5" y="11.5" width="6" height="6" rx="1.5"/><rect x="11.5" y="11.5" width="6" height="6" rx="1.5"/></svg>
+            </button>
+          </div>
+          <button type="button" id="close-projects" aria-label="Close projects" title="Close projects" aria-controls="projects">
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 4 12 12M16 4 4 16"/></svg>
+          </button>
+        </div>
+        <div class="empty">
+          <div class="empty-fan">
+            <i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <i aria-hidden="true"></i><i aria-hidden="true"></i>
+            <div class="empty-card">
+              <div class="project-art">
+                <svg class="sprout" aria-hidden="true" viewBox="0 0 82 66" xmlns="http://www.w3.org/2000/svg" shape-rendering="crispEdges">
+                  <defs>
+                    <path id="glint" d="M3 0h1v2h1v1h2v1H5v1H4v2H3V5H2V4H0V3h2V2h1z"/>
+                    <g id="daisy">
+                      <path fill="#d1c9a7" d="M5 1h4v3h4v5h-3v3H8v1H5v-2H2V8H0V5h2V3h3z"/>
+                      <path fill="#fffdf0" d="M5 0h3v1h1v3h1V3h3v3h-2v1h2v2h-1v1H9v2H6v-2H5v1H2V8h2V7H0V4h1V3h3v1h1z"/>
+                      <path fill="#ed941e" d="M5 5h4v3H5z"/>
+                      <path fill="#ffd747" d="M5 4h3v1h1v2H4V5h1z"/>
+                      <path fill="#fff694" d="M5 5h2v1H5z"/>
+                    </g>
+                    <pattern id="fleck" patternUnits="userSpaceOnUse" width="2" height="2">
+                      <path fill="#ffef9f" d="M0 0h1v1H0zM1 1h1v1H1z"/>
+                    </pattern>
+                  </defs>
+                  <g fill="#fffbd0">
+                    <use class="spark" href="#glint" x="6" y="12"/>
+                    <use class="spark alt" href="#glint" x="67" y="17"/>
+                    <path class="spark alt" d="M18 5h1v2h2v1h-2v2h-1V8h-2V7h2zM5 36h1v1H5zM72 6h1v1h-1z"/>
+                    <path class="spark" d="M75 41h1v2h2v1h-2v2h-1v-2h-2v-1h2zM62 7h2v2h-2zM24 13h1v1h-1z"/>
+                  </g>
+                  <path fill="#27281a" opacity=".23" d="M14 60h52v2h-5v1H21v-1h-7z"/>
+                  <path fill="#a96b2e" d="M12 23h2v-2h16v1h2v2h2v1h30v1h2v2h1v27h-4v5H14v-2h-2z"/>
+                  <path fill="#eea439" d="M13 22h2v-1h15v1h1v2h2v2h31v1h1v29H14v-2h-1z"/>
+                  <path fill="#ffda69" d="M13 22h2v-1h15v1h1v2H15v27h-2zM33 26h31v1h1v1H33z"/>
+                  <path fill="#fff4ab" d="M15 21h14v1H15zM13 22h2v1h-2z"/>
+                  <path fill="#c47b2c" d="M16 28h48v24H16z"/>
+                  <path fill="#fff4d0" d="M17 28h7v-1h18v1h6v15H17z"/>
+                  <path fill="#d5be8d" d="M17 29h3v11h-3zM28 27h6v2h-6z"/>
+                  <path fill="#38603d" d="M29 17h2v3h2v3h2v4h2v3h2v7h-5v-7h-2v-5h-2v-4h-1zM42 8h2v4h-1v5h-1v5h1v5h1v8h-4v-9h-1V15h1v-3h2zM57 18h2v5h-3v3h-2v4h-2v4h-5v-4h2v-4h3v-3h2v-2h3z"/>
+                  <path fill="#a4c455" d="M29 17h1v3h2v4h2v4h-2v-4h-2v-4h-1zM42 8h1v4h-1v5h-1v6h-1v-8h1v-3h1zM56 20h1v3h-3v3h-2v3h-1v-4h2v-3h3z"/>
+                  <path fill="#3b6745" d="M41 20h-5v-2h-3v-2h-2v-4h-1V9h5v2h3v2h2v3h1zM43 24v-5h2v-4h3v-2h5v5h-2v3h-3v2h-3v1zM19 21h5v1h4v2h3v2h2v4H22v-3h-2v-3h-1zM53 30v-4h3v-2h5v-1h3v3h-2v3h-3v2z"/>
+                  <path fill="#7fac45" d="M30 9h5v2h3v2h1v5h-3v-2h-3v-2h-2v-3h-1zM44 21v-3h2v-3h2v-2h5v3h-2v3h-3v2zM19 21h5v1h4v2h3v3h-4v-1h-4v-2h-3zM54 29v-3h2v-2h5v-1h3v2h-3v2h-3v2z"/>
+                  <path fill="#c2db63" d="M30 9h5v2h-2v1h-2v-2h-1zM35 12h2v2h-2zM46 17h2v-2h2v-2h3v2h-2v1h-3v2h-2zM19 21h5v1h2v2h-4v-1h-3zM59 24h3v1h-3z"/>
+                  <use href="#daisy" transform="translate(22 11) scale(.8)"/>
+                  <use href="#daisy" x="36" y="1"/>
+                  <use href="#daisy" transform="translate(62 11) scale(-.84 .84)"/>
+                  <path fill="#f3e5b7" d="M18 30h2v-1h14v1h13v-1h15v12H18z"/>
+                  <path fill="#fffdf1" d="M20 30h16v1h7v-1h19v9H20z"/>
+                  <path fill="#d9c99e" d="M20 31h2v6h-2zM39 32h2v2h-2zM41 31h4v1h-4z"/>
+                  <path fill="#a7602b" d="M13 55h1v-6h1v-5h1v-6h1v-2h2v-1h18v-1h2v-2h2v-1h29v1h2v2h1v3h-1v4h-1v4h-1v4h-1v4h-1v4h-1v2h-2v2H15v-1h-2z"/>
+                  <path fill="#f7ad3c" d="M14 55h1v-5h1v-5h1v-6h1v-2h2v-1h18v-1h2v-2h2v-1h28v1h2v4h-1v4h-1v4h-1v4h-1v4h-1v4h-1v2h-2v1H16v-1h-2z"/>
+                  <path fill="#ffd96d" d="M14 55h1v-5h1v-5h1v-6h1v-2h2v-1h18v-1h2v-2h2v-1h28v1h1v4h-1v4h-1v4h-1v4h-1v4h-1v3h-2v1H15v1h-1z"/>
+                  <path fill="#ffdf80" d="M19 38h21v-2h2v-2h27v4h-1v4H18v-1h1zM18 42h45v3H17v-2h1zM17 45h28v2H17z"/>
+                  <path fill="#ffc756" d="M15 54h48v-1h3v3h-2v1H15zM52 51h15v2H52zM63 47h4v4h-4zM67 43h1v4h-1z"/>
+                  <path fill="url(#fleck)" d="M17 52h16v2H17zM46 51h17v4H46zM56 48h11v3H56zM63 45h4v3h-4z"/>
+                  <path fill="#fff2a5" d="M14 55h1v-5h1v-5h1v-6h1v-2h2v-1h18v-1h2v-2h2v-1h28v1h1v1H43v1h-2v2h-2v1H20v2h-1v5h-1v5h-1v5h-1v2h-2z"/>
+                  <path fill="#fffcc6" d="M20 36h17v1H20zM43 32h21v1H43zM18 39h1v4h-1z"/>
+                  <path fill="#d88a32" d="M16 59h47v1H16zM63 58h2v1h-2zM65 56h1v2h-1z"/>
+                </svg>
+              </div>
+              <div class="project-info">
+                <p>Coming soon</p>
+                <a class="visit" href="https://github.com/marginss" target="_blank" rel="noopener noreferrer">View GitHub <svg width="13" height="13" aria-hidden="true" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg></a>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="project-list" data-view="stack" hidden>
+          <div class="project-stage" id="project-stage" role="region" aria-label="Projects"></div>
+          <div class="project-dock" role="navigation" aria-label="Choose a project" hidden>
+            <button type="button" class="dock-nav dock-prev" aria-label="Previous project" title="Previous project">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3.5 5.5 8 10 12.5"/></svg>
+            </button>
+            <button type="button" class="dock-nav dock-next" aria-label="Next project" title="Next project">
+              <svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3.5 10.5 8 6 12.5"/></svg>
+            </button>
+          </div>
+          <span class="project-status visually-hidden" aria-live="polite" aria-atomic="true"></span>
+          <template id="project-card">
+            <article class="project">
+              <div class="project-art" aria-hidden="true"></div>
+              <div class="project-info">
+                <div class="project-heading">
+                  <h3></h3>
+                  <span class="stars">
+                    <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use href="#github-mark"/></svg>
+                    <svg width="12" height="12" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1 2.13 4.32L15 6l-3.52 3.43.83 4.86L8 12l-4.31 2.29.83-4.86L1 6l4.87-.68Z"/></svg>
+                  </span>
+                </div>
+                <p class="subtitle"></p>
+                <p class="description"></p>
+                <div class="project-actions">
+                  <a class="visit" target="_blank" rel="noopener noreferrer" draggable="false">
+                    <span>View project</span><svg width="13" height="13" aria-hidden="true" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
+                  </a>
+                  <a class="visit visit-secondary" target="_blank" rel="noopener noreferrer" draggable="false">
+                    <svg width="13" height="13" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true"><use href="#github-mark"/></svg><span>GitHub</span><svg width="12" height="12" aria-hidden="true" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12 12 4M4.5 4H12v7.5"/></svg>
+                  </a>
+                </div>
+              </div>
+              <button type="button" class="select-project" hidden></button>
+            </article>
+          </template>
+        </div>
+      </section>
+      <button type="button" id="reopen" aria-controls="projects" aria-expanded="false">
+        <svg class="folder-symbol" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M2.5 6a2 2 0 0 1 2-2h5l3 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/></svg>
+        Projects
+        <svg class="up" aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" stroke="currentColor" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 5 5 5-5"/></svg>
+      </button>
+    </main>
+    <footer id="footer">
+      <small>© <span id="year">2026</span> marginss</small>
+      <nav class="social" aria-label="Social links">
+        <a href="https://github.com/marginss" target="_blank" rel="noopener noreferrer" aria-label="GitHub" title="GitHub">
+          <svg aria-hidden="true" fill="currentColor" viewBox="0 0 16 16"><path id="github-mark" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8"/></svg>
+        </a>
+        <a href="https://x.com/" target="_blank" rel="noopener noreferrer" aria-label="Twitter / X" title="Twitter / X">
+          <svg aria-hidden="true" fill="currentColor" viewBox="0 0 16 16"><path d="M5.026 15c6.038 0 9.341-5.003 9.341-9.334q.002-.211-.006-.422A6.7 6.7 0 0 0 16 3.542a6.7 6.7 0 0 1-1.889.518 3.3 3.3 0 0 0 1.447-1.817 6.5 6.5 0 0 1-2.087.793A3.286 3.286 0 0 0 7.875 6.03a9.32 9.32 0 0 1-6.767-3.429 3.29 3.29 0 0 0 1.018 4.382A3.3 3.3 0 0 1 .64 6.575v.045a3.29 3.29 0 0 0 2.632 3.218 3.2 3.2 0 0 1-.865.115 3 3 0 0 1-.614-.057 3.28 3.28 0 0 0 3.067 2.277A6.6 6.6 0 0 1 .78 13.58a6 6 0 0 1-.78-.045A9.34 9.34 0 0 0 5.026 15"/></svg>
+        </a>
+      </nav>
+    </footer>
+  </div>
+  <script defer src="projects.js"></script>
+  <script defer src="home.js"></script>
+  <script defer src="gallery.js"></script>
+  <script defer src="brush.js"></script>
+  <script defer src="land.js"></script>
+  <script defer src="field.js"></script>
+  <script defer src="sky.js"></script>
+  <script defer src="sky-flow.js"></script>
+  <script defer src="sky-ink.js"></script>
+  <script defer src="meadow.js"></script>
+</body>
+</html>

@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "marginss-homepage",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none"
+  },
+  "routes": [
+    {
+      "pattern": "marginss.com/*",
+      "zone_name": "marginss.com"
+    },
+    {
+      "pattern": "www.marginss.com/*",
+      "zone_name": "marginss.com"
+    }
+  ]
+}
