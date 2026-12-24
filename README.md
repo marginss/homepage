@@ -42,8 +42,8 @@ Only `title` and `url` are required. `video` is an optional muted loop, and `vid
 
 | File | Purpose |
 | --- | --- |
-| `sky.js` | Draws two drifting cloud layers with ordered dithering |
-| `sky-ink.js`, `sky-flow.js` | Draw the ASCII layer and its pointer trail |
+| `sky.js` | Draws two drifting cloud layers and the ASCII characters with ordered dithering |
+| `sky-ink.js`, `sky-flow.js` | Decide where the ASCII characters sit and how the pointer lights them up |
 | `land.js` | Defines the shape of the hill |
 | `field.js` | Plants and draws the grass, flowers and loose petals |
 | `brush.js` | Simulates how the grass bends and recovers |

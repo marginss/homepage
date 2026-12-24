@@ -16,42 +16,53 @@
   let tick=0, time=0, previous=0, due=0, raf=0, pixelRatio=0;
   const strokes=[];
   const weather=world.querySelector('.weather');
-  const ink=SkyInk(world.querySelector('.symbols'));
   const field=MeadowField(world.querySelector('.field'));
   const sky=MeadowSky(weather,world.querySelector('.ridges'));
+  const ink=SkyInk(sky);
   const assets=Promise.all([MeadowLand.load(field.gpu),sky.load()]);
   // From full detail to the lightest meadow that still looks closed:
-  // share of the blades, grass samples, lowest sampling ratio, sky samples.
-  const LEVELS=[[1,2900000,1,5200000],[.7,2000000,1,3000000],[.5,1400000,.75,2000000],[.35,900000,.5,1400000]];
-  let level=field.modest ? 1 : 0;
+  // share of the blades, grass samples, lowest sampling ratio, sky samples,
+  // size of the blade pass, milliseconds between two steps of the wind.
+  const LEVELS=[
+    [1,2900000,1,5200000,1,1000/30],[.7,2000000,1,3000000,.85,1000/30],
+    [.5,1600000,.8,2200000,.75,1000/30],[.35,1100000,.6,1400000,.65,1000/24]
+  ];
+  let level=field.modest ? 2 : 0;
   function apply() {
-    const [blades,grass,least,clouds]=LEVELS[level];
-    field.setQuality?.(blades,grass,least);
+    const [blades,grass,least,clouds,size,pause]=LEVELS[level];
+    field.setQuality(blades,grass,least,size);
     sky.setQuality(clouds,least);
-    ink.setQuality(clouds,least);
+    interval=pause;
   }
+  let interval=1000/30;
   apply();
   // Step down when frames keep arriving late. Never step up again, so the
   // picture cannot flicker between two levels.
-  let last=0, watched=0, late=0, span=0;
+  let last=0, watched=0, late=0, span=0, settled=0;
   function watch(now) {
     const gap=now-last;
     last=now;
-    if (gap>250) { watched=late=span=0; return; }
+    // Ignore pauses and the busy first moments after loading.
+    if (gap>250 || now<settled) { watched=late=span=0; return; }
     watched++;
     if (gap>22) late++;
     span+=gap;
     if (span<1200) return;
-    if (late>watched*.3 && level<LEVELS.length-1) {
+    if ((late>watched*.25 || span>watched*19) && level<LEVELS.length-1) {
       level++;
       apply();
       const {w,h}=landscape;
       sky.setScene(w,h);
       sky.draw(time);
-      if (ink.input) ink.setScene(w,h,weather);
+      if (ink.input) letters();
       last=0;
     }
     watched=late=span=0;
+  }
+  // The grid takes its colours from a freshly drawn sky.
+  function letters() {
+    ink.setScene(landscape.w,landscape.h,weather);
+    sky.draw(time);
   }
   function size() {
     area=world.getBoundingClientRect();
@@ -67,7 +78,7 @@
     sky.setScene(w,h);
     field.setScene(landscape,brush);
     sky.draw(time);
-    if (ink.input) ink.setScene(w,h,weather);
+    if (ink.input) letters();
     field.draw(time,true);
   }
   // Opening or closing the projects sends one breath of wind over the hill.
@@ -82,20 +93,22 @@
   }
   for (const type of ['open','close']) {
     document.querySelector('#projects').addEventListener('projects-'+type,()=>{
-      if (!landscape || reduced) return;
       const reverse=type==='close';
+      sky.reveal(reverse ? 1 : .3,reduced);
+      if (!landscape || reduced) return;
       gust={start:performance.now(),reverse,x:(reverse ? 1.1 : -.1)*landscape.w};
     });
   }
   // The sky and ambient wind share one deadline. Contact gets a simulation
   // step on every refresh, without changing the slower sky cadence.
-  const interval=1000/30;
   function frame(now) {
     raf=0;
     if (reduced || document.hidden) return;
     watch(now);
     const ambient=now+.6>=due;
-    let fresh=false;
+    // A trail redraws the sky on every refresh. Without one the clouds crawl,
+    // so every second step of the wind is enough.
+    let fresh=sky.gpu && ink.step(now);
     if (gust) blow(now);
     if (ambient || brush.active || strokes.length) {
       const dt=Math.min(.083,Math.max(0,(now-previous)/1000));
@@ -105,13 +118,11 @@
       if (ambient) {
         due+=interval;
         if (due<=now) due=now+interval;
-        // The clouds crawl, so every second step is enough for them.
-        fresh=tick++%2===0;
-        if (fresh) sky.draw(time);
+        if (tick++%2===0) fresh=true;
       }
       field.draw(time);
     }
-    ink.draw(now,time,ambient,fresh);
+    if (fresh) sky.draw(time);
     raf=requestAnimationFrame(frame);
   }
   function playback(event) {
@@ -220,9 +231,11 @@
       if (landscape) {
         // WebGL clears its buffer after each frame. Redraw before sampling it.
         sky.draw(time);
-        ink.setScene(landscape.w,landscape.h,weather);
+        if (reduced) sky.reveal(1,true);
+        letters();
       }
       world.classList.add('inked');
+      settled=performance.now()+1500;
     }));
   });
 })();

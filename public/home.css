@@ -51,7 +51,7 @@ svg { display: block; flex-shrink: 0; }
   overflow: hidden;
   background: linear-gradient(180deg, #1a42aa, #225cc8 28%, #3292de 52%, #a6e0f6 71%, #a8dc3c 75%, #2f8a2a);
 }
-.hero, .weather, .ridges, .symbols {
+.hero, .weather, .ridges {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -67,11 +67,8 @@ svg { display: block; flex-shrink: 0; }
 .hero > * { pointer-events: none; }
 .weather { height: 80%; }
 .hero:not(.ready) .word { visibility: hidden; }
-.symbols { transition: opacity .35s ease-out; }
 /* Opening the projects lowers the name behind the hill to clear the sky. */
 .projects-open .word { transform: translateY(8%); }
-.projects-open .symbols { opacity: .3; }
-.hero:not(.inked) .symbols { opacity: 0; }
 .word {
   position: absolute;
   left: 5.2%;

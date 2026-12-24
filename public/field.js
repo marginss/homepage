@@ -366,7 +366,7 @@ function MeadowField(canvas) {
   }
 
   let sky,skyMap,bg,mesh,bloom,petal,finish,scene,buffer,loose,plants,slices=[],blooms=[],petals=[],land,brush,clock=null,count=0;
-  let quality=1, samples=2900000, least=1;
+  let quality=1, samples=2900000, least=1, detail=1, inner=[1,1];
   const BRUSH=0, RIDGE=1, SCENE=2, AIR=3, RAMP=4, MAP=[256,128];
 
   // Sow the hill. Blades shrink and crowd together with distance. Low
@@ -499,16 +499,19 @@ function MeadowField(canvas) {
     const ratio=Math.min(2,Math.max(1,devicePixelRatio||1),Math.max(least,Math.sqrt(samples/(w*h))));
     canvas.width=Math.round(w*ratio);
     canvas.height=Math.round(h*.42*ratio);
+    // Blades may be drawn smaller than the canvas. The finishing pass blurs
+    // and dithers at full size, which hides the difference.
+    inner=[Math.round(canvas.width*detail),Math.round(canvas.height*detail)];
     gl.activeTexture(gl.TEXTURE0+RIDGE);
     gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,land.ridge.length,1,0,gl.RED,gl.FLOAT,land.ridge);
     for(const pass of [sky,bg,mesh,bloom,petal]) {
       gl.useProgram(pass.p);
       gl.uniform2f(pass.screen,w,h);
       if(pass.grid) gl.uniform2f(pass.grid,b.cols*b.pitch,b.rows*b.pitch);
-      if(pass.pixels) gl.uniform1f(pass.pixels,ratio);
+      if(pass.pixels) gl.uniform1f(pass.pixels,ratio*detail);
     }
     gl.activeTexture(gl.TEXTURE0+SCENE);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,canvas.width,canvas.height,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,inner[0],inner[1],0,gl.RGBA,gl.UNSIGNED_BYTE,null);
     gl.useProgram(finish.p);
     // Just under one CSS pixel on a desktop and half of that on a phone.
     const blur=ratio*Math.min(.85,Math.max(.4,w/1700));
@@ -520,10 +523,11 @@ function MeadowField(canvas) {
   }
   // Lighter settings for slower hardware. Fewer blades grow a little wider, so
   // the hill stays closed.
-  function setQuality(density,budget,floor) {
+  function setQuality(density,budget,floor,share) {
     quality=density;
     samples=budget;
     least=floor;
+    detail=share;
     if(land) setScene(land,brush);
   }
   // Integrated and mobile graphics share memory with the rest of the machine.
@@ -592,7 +596,7 @@ function MeadowField(canvas) {
     gl.useProgram(sky.p);
     gl.uniform1f(sky.t,time);
     gl.drawArrays(gl.TRIANGLES,0,3);
-    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.viewport(0,0,inner[0],inner[1]);
     gl.bindFramebuffer(gl.FRAMEBUFFER,scene);
     gl.useProgram(bg.p);
     gl.drawArrays(gl.TRIANGLES,0,3);
@@ -614,6 +618,7 @@ function MeadowField(canvas) {
     gl.bindVertexArray(null);
     gl.disable(gl.BLEND);
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+    gl.viewport(0,0,canvas.width,canvas.height);
     gl.useProgram(finish.p);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
@@ -632,7 +637,11 @@ function MeadowField(canvas) {
 function canvasField(canvas) {
   const ctx=canvas.getContext('2d');
   const {smooth}=MeadowLand;
-  let land,brush,ground,strands;
+  let land,brush,ground,strands,share=1;
+  function setQuality(density) {
+    share=density;
+    if(land) setScene(land,brush);
+  }
   function setScene(map,b) {
     land=map;brush=b;
     const {w,h,blades,base}=map;
@@ -646,7 +655,8 @@ function canvasField(canvas) {
     ctx2.drawImage(base,0,0,ground.width,ground.height);
     const data=ctx2.getImageData(0,0,ground.width,ground.height);
     strands=[];
-    for(let k=0;k<blades.length;k+=16) {
+    const skip=16*Math.round(1/share);
+    for(let k=0;k<blades.length;k+=skip) {
       const x=blades[k],y=blades[k+1];
       const cx=x+blades[k+4]+blades[k+6]+blades[k+8];
       const cy=y+blades[k+5]+blades[k+7]+blades[k+9];
@@ -705,5 +715,5 @@ function canvasField(canvas) {
     }
     ctx.globalAlpha=1;
   }
-  return {setScene,draw};
+  return {modest:true,setScene,setQuality,draw};
 }

@@ -1,8 +1,8 @@
-// 2D advection field (6 CSS px pitch) driving sky trails and release ripples.
+// 2D advection field (12 CSS px pitch) driving sky trails and release ripples.
 function SkyFlow(width, height, coarse, grid) {
   'use strict';
   const {cols, rows, left, top, tile, air, cutoff} = grid;
-  const pitch = 6, nx = Math.ceil(width/pitch)+1, ny = Math.ceil(height/pitch)+1;
+  const pitch = 12, nx = Math.ceil(width/pitch)+1, ny = Math.ceil(height/pitch)+1;
   const density = new Float32Array(nx*ny), advected = new Float32Array(nx*ny);
   const vx = new Float32Array(nx*ny), vy = new Float32Array(nx*ny);
   const heat = new Float32Array(air.length);
@@ -76,7 +76,7 @@ function SkyFlow(width, height, coarse, grid) {
     if (pointer) {
       const dt = Math.max((now-pointer.t)/1000,1/240);
       const u = clamp(dx/dt,-3000,3000), v = clamp(dy/dt,-3000,3000);
-      const steps = clamp(Math.ceil(distance/2),1,200);
+      const steps = clamp(Math.ceil(distance/5),1,80);
       const radius = Math.min(67,34+.013*length(u,v));
       pending.push({x:pointer.x,y:pointer.y,dx,dy,u,v,steps,radius});
     }
@@ -123,9 +123,9 @@ function SkyFlow(width, height, coarse, grid) {
   function stir(dt) {
     for (const p of pending) {
       const inject = (k,dx,dy,a) => {
-        density[k] += (1-density[k])*a*.58;
-        vx[k] += (.45*p.u-vx[k])*a*.5;
-        vy[k] += (.45*p.v-vy[k])*a*.5;
+        density[k] += (1-density[k])*a*.87;
+        vx[k] += (.45*p.u-vx[k])*a*.78;
+        vy[k] += (.45*p.v-vy[k])*a*.78;
       };
       for (let i=1;i<=p.steps;i++) {
         const f = i/p.steps;
@@ -143,7 +143,7 @@ function SkyFlow(width, height, coarse, grid) {
     });
     for (let j=0;j<2;j++) {
       const angle = time*(5+6*charge)+j*Math.PI;
-      brush(x+Math.cos(angle)*r*.55,y+Math.sin(angle)*r*.55,10,(k,dx,dy,a)=>{
+      brush(x+Math.cos(angle)*r*.55,y+Math.sin(angle)*r*.55,17,(k,dx,dy,a)=>{
         density[k] += (1-density[k])*a*.5;
       });
     }
@@ -233,7 +233,7 @@ function SkyFlow(width, height, coarse, grid) {
       const k=j*nx+i;
       const sum=advected[i ? k-1 : k]+advected[i<nx-1 ? k+1 : k]
         +advected[j ? k-nx : k]+advected[j<ny-1 ? k+nx : k];
-      const next=clamp((.84*advected[k]+.04*sum)*decay-.002,0,1);
+      const next=clamp((.94*advected[k]+.015*sum)*decay-.002,0,1);
       density[k]=next;
       peak=Math.max(peak,next);
     }
@@ -262,6 +262,7 @@ function SkyFlow(width, height, coarse, grid) {
     const list=rings();
     const charge=hold ? Math.min(hold.held/1.2,1) : 0;
     const radius=4+16*charge+1.5*Math.sin(9*time);
+    const spot={ink:0,light:0};
     return (x,y) => {
       const ink=sample(density,x/pitch-.5,y/pitch-.5);
       let light=waveAt(list,x,y,'light');
@@ -269,7 +270,8 @@ function SkyFlow(width, height, coarse, grid) {
         const d=length(x-hold.x,y-hold.y);
         if (d<radius) light=Math.max(light,Math.sqrt(1-d/radius)*(.5+.5*charge));
       }
-      return {ink,light};
+      spot.ink=ink; spot.light=light;
+      return spot;
     };
   }
   return {advance,move,press,release,leave(){pointer=null;},reset,active,

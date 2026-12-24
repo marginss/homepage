@@ -1,4 +1,4 @@
-// Clouds move behind the sky characters and the two distant ridges.
+// One canvas holds the painted clouds and the characters in front of them.
 function MeadowSky(weather,ridges) {
   'use strict';
   const {noise,smooth}=MeadowLand;
@@ -35,6 +35,22 @@ function MeadowSky(weather,ridges) {
     tile.fillRect(x,y,1,1);
   }
 
+  // Dot patterns of the characters, seven rows of five bits each.
+  const alphabet=[
+    [],[0,0,0,0,0,4,0],[0,4,0,0,4,0,0],[0,4,4,31,4,4,0],
+    [0,21,14,31,14,21,0],[0,0,17,10,4,10,17],[10,10,31,10,31,10,10],
+    [17,17,10,4,10,17,17],[14,17,19,21,25,17,14],
+    [14,17,23,21,23,16,15],[4,12,4,4,4,4,14]
+  ];
+  // Every character sits in a 7 x 9 field with an empty border.
+  const GLYPHS=alphabet.length;
+  const atlas=new Uint8Array(7*GLYPHS*9);
+  alphabet.forEach((shape,n)=>shape.forEach((bits,j)=>{
+    for(let i=0;i<5;i++) if(bits&(16>>i)) atlas[(j+1)*7*GLYPHS+7*n+i+1]=255;
+  }));
+
+  // Character grid: fixed traits per cell and the live glow from sky-ink.js.
+  let ink=null, stale=false, beat=0, shown=0, goal=1;
   function cloudRenderer() {
     const gl=weather.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
     if(!gl) return canvasClouds();
@@ -59,13 +75,17 @@ function MeadowSky(weather,ridges) {
       in vec2 uv;
       uniform sampler2D clouds, bayer;
       uniform vec4 drift; // near offset, visible span, sun, far offset
+      uniform sampler2D still, live, letters;
+      uniform vec4 grid;   // left, top, cell size, share of the characters shown
+      uniform vec4 view;   // CSS size, columns, rows
+      uniform vec4 clock;  // time, beat of the touched cells, device pixels, end of the trail
       out vec4 pixel;
       vec4 layer(float x,float v,vec2 reach,vec2 rows) {
         float k=(v-reach.x)/(reach.y-reach.x);
         if(k<0. || k>1.) return vec4(0.);
         return texture(clouds,vec2(x,mix(rows.x+.0008,rows.y-.0008,k)));
       }
-      void main() {
+      vec3 air(vec2 uv) {
         float v=uv.y;
         vec3 c=vec3(26.,66.,170.);
         c=mix(c,vec3(34.,92.,200.),smoothstep(0.00,0.35,v));
@@ -83,8 +103,65 @@ function MeadowSky(weather,ridges) {
         // Air thickens toward the horizon and warms with the sun.
         c=mix(c,vec3(.62,.86,1.),.30*smoothstep(.66,1.,v));
         c+=vec3(.035,.03,.01)*drift.z*smoothstep(.3,1.,uv.x);
+        return c;
+      }
+      float hash(float a,float b) { return fract(sin(127.1*a+311.7*b)*43758.5453); }
+      // Coverage of one character. The edge between two dots is one pixel wide.
+      float letter(float code,vec2 local) {
+        float size=grid.z/(grid.z>=20.?8.:9.);
+        vec2 q=(local-.5*(grid.z-vec2(5.,7.)*size))/size+1.;
+        if(any(lessThan(q,vec2(.5))) || q.x>6.5 || q.y>8.5) return 0.;
+        q-=.5;
+        vec2 f=fract(q);
+        q=floor(q)+.5+clamp((f-.5)*size*clock.z+.5,0.,1.);
+        return texture(letters,vec2((floor(code+.5)*7.+q.x)/${7*GLYPHS}.,q.y/9.)).r;
+      }
+      // Marks on a cloud are neutral: white over its shaded parts and grey over
+      // its lit parts. Marks on open sky keep a lighter version of the blue.
+      vec3 mark(vec3 c,float amount) {
+        float cloud=clamp((132.-255.*(max(max(c.r,c.g),c.b)-min(min(c.r,c.g),c.b)))/34.,0.,1.);
+        float gray=dot(c,vec3(1./3.));
+        vec3 blue=clamp(mix(gray+1.35*(c-gray),vec3(1.),amount),0.,1.);
+        float lit=clamp((255.*dot(c,vec3(.2126,.7152,.0722))-206.)/24.,0.,1.);
+        return mix(blue,1.-vec3(.243,.216,.165)*lit,cloud);
+      }
+      void main() {
         vec3 t=texelFetch(bayer,ivec2(gl_FragCoord.xy)&7,0).rgb;
-        pixel=vec4(18./255.*floor(c*255./18.+t),1.);
+        vec3 c=18./255.*floor(air(uv)*255./18.+t);
+        vec2 spot=(uv*view.xy-grid.xy)/grid.z, cell=floor(spot);
+        if(grid.w>0. && cell.x>=0. && cell.y>=0. && cell.x<view.z && cell.y<view.w) {
+          vec4 trait=texelFetch(still,ivec2(cell),0), glow=texelFetch(live,ivec2(cell),0);
+          float code=floor(trait.r*255.+.5);
+          if(code+glow.r+glow.g+glow.b+glow.a>0.) {
+            vec2 local=(spot-cell)*grid.z;
+            vec3 behind=air((grid.xy+(cell+.5)*grid.z)/view.xy);
+            float id=cell.x+cell.y*view.z, touched=smoothstep(.02,.55,glow.r);
+            if(code>0. && touched<1.) {
+              // Resting characters breathe. One fades out before it changes.
+              float period=8.+8.*trait.b, phase=clock.x/period+trait.g, turn=phase+.25;
+              float cycle=floor(turn), away=min(turn-cycle,cycle+1.-turn)*period;
+              float a=.828*(.75+.25*sin(6.2832*phase))*smoothstep(0.,.7,away)*(1.-touched);
+              float n=clamp(code+floor(4.*(hash(id,cycle)-.5)+.5),1.,10.);
+              c=mix(c,.35*behind+.65*vec3(.894,.965,1.),a*letter(n,local)*grid.w);
+            }
+            if(touched>0. && trait.a>0.) {
+              // Touched cells run through characters, each melting into the next.
+              float run=clock.y+hash(id,2.), n=floor(run), melt=smoothstep(.45,1.,run-n);
+              float a=touched*min(1.,(.7+.3*glow.r)*trait.a);
+              float old=letter(1.+floor(10.*hash(id,n)),local), next=letter(1.+floor(10.*hash(id,n+1.)),local);
+              c=mix(c,mark(behind,.74),a*mix(old,next,melt)*grid.w);
+            }
+            if(uv.y*view.y<clock.w) {
+              vec2 d=abs(local-.5*grid.z);
+              float reach=.5*max(3.,.3*grid.z)*(.45+.55*glow.g);
+              float dot_=clamp((reach-max(d.x,d.y))*clock.z+.5,0.,1.);
+              c=mix(c,mark(behind,.12),.5*glow.g*dot_*grid.w);
+              c=mix(c,mark(behind,.18),.55*glow.b*grid.w);
+              if(glow.a>0.) c=mix(c,mark(behind,.74),.85*glow.a*letter(1.+floor(10.*hash(id,7.)),local)*grid.w);
+            }
+          }
+        }
+        pixel=vec4(c,1.);
       }`);
     gl.linkProgram(program);
     if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
@@ -101,15 +178,65 @@ function MeadowSky(weather,ridges) {
     }
     upload('bayer',0,threshold);
     upload('clouds',1,plate);
-    const drift=gl.getUniformLocation(program,'drift');
-    return (at,span,sun,offset)=>{
+    const at={};
+    for(const name of ['drift','grid','view','clock']) at[name]=gl.getUniformLocation(program,name);
+    // Small data textures without filtering, apart from the characters.
+    function table(key,unit,smooth) {
+      gl.activeTexture(gl.TEXTURE0+unit);
+      gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+      for(const side of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D,side,smooth ? gl.LINEAR : gl.NEAREST);
+      for(const side of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D,side,gl.CLAMP_TO_EDGE);
+      gl.uniform1i(gl.getUniformLocation(program,key),unit);
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);
+    table('letters',2,true);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,7*GLYPHS,9,0,gl.RED,gl.UNSIGNED_BYTE,atlas);
+    table('still',3);
+    table('live',4);
+    let held=null;
+    return (near,span,sun,far,time)=>{
       gl.viewport(0,0,weather.width,weather.height);
-      gl.uniform4f(drift,at,span,sun,offset);
+      gl.uniform4f(at.drift,near,span,sun,far);
+      if(ink) {
+        const {cols,rows,left,top,tile,cutoff}=ink;
+        if(held!==ink) {
+          held=ink;
+          gl.activeTexture(gl.TEXTURE3);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,cols,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,ink.still);
+          gl.activeTexture(gl.TEXTURE4);
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,cols,rows,0,gl.RGBA,gl.UNSIGNED_BYTE,ink.live);
+        } else if(stale) {
+          gl.activeTexture(gl.TEXTURE4);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,cols,rows,gl.RGBA,gl.UNSIGNED_BYTE,ink.live);
+        }
+        stale=false;
+        gl.uniform4f(at.view,size.w,size.h,cols,rows);
+        gl.uniform4f(at.clock,time,beat,weather.width/size.w,cutoff);
+        gl.uniform4f(at.grid,left,top,tile,shown);
+      } else gl.uniform4f(at.grid,0,0,1,0);
       gl.drawArrays(gl.TRIANGLES,0,3);
     };
   }
   function canvasClouds() {
     const ctx=weather.getContext('2d',{alpha:false});
+    let held=null, stamp=null;
+    // Without WebGL the characters rest. They are drawn once and reused.
+    function characters() {
+      held=ink;
+      stamp=canvas(weather.width,weather.height);
+      const pen=stamp.getContext('2d'), k=weather.width/size.w, {cols,rows,left,top,tile,still}=ink;
+      const dot=tile/(tile>=20 ? 8 : 9);
+      pen.scale(k,k);
+      pen.fillStyle='rgba(206,228,255,.55)';
+      for(let j=0;j<rows;j++) for(let i=0;i<cols;i++) {
+        alphabet[still[4*(j*cols+i)]].forEach((bits,y)=>{
+          for(let x=0;x<5;x++) if(bits&(16>>x)) {
+            pen.fillRect(left+i*tile+(tile-5*dot)/2+x*dot,top+j*tile+(tile-7*dot)/2+y*dot,dot,dot);
+          }
+        });
+      }
+    }
     return (at,span,sun,offset)=>{
       const w=weather.width,h=weather.height;
       const air=ctx.createLinearGradient(0,0,0,h);
@@ -122,12 +249,20 @@ function MeadowSky(weather,ridges) {
           ctx.drawImage(plate,0,y,plate.naturalWidth,rows,x,lo*h,wide+1,(hi-lo)*h);
         }
       }
+      if(ink && shown>0) {
+        if(held!==ink) characters();
+        ctx.globalAlpha=shown;
+        ctx.drawImage(stamp,0,0);
+        ctx.globalAlpha=1;
+      }
     };
   }
 
-  let budget=6500000, least=1, renderClouds,span,start,last=0;
+  let budget=6500000, least=1, renderClouds,span,start,last=0,size={w:1,h:1};
   function setQuality(pixels,floor) { budget=pixels; least=floor; }
   function setScene(w,h) {
+    size={w,h:.8*h};
+    ink=null;
     if(!renderClouds) renderClouds=cloudRenderer();
     const ratio=Math.min(Math.max(1,devicePixelRatio||1),2,Math.max(least,Math.sqrt(budget/(w*h))));
     const W=weather.width=ridges.width=Math.round(w*ratio);
@@ -164,17 +299,24 @@ function MeadowSky(weather,ridges) {
     ctx.putImageData(hills,0,0);
   }
 
+  function setInk(data) { ink=data; stale=true; }
+  // New glow values are ready. The next draw uploads them.
+  function touch(time) { beat=time*6.5; stale=true; }
+  // Fade the characters in, or most of the way out behind the projects.
+  function reveal(amount,instant) { goal=amount; if(instant) shown=amount; }
   function draw(time) {
+    shown+=(goal-shown)*-Math.expm1(-Math.max(0,time-last)/.16);
+    if(Math.abs(goal-shown)<.01) shown=goal;
     last=time;
     const distance=9*time+21.78*(1-Math.cos(time/11))+7.884*(Math.cos(1.3)-Math.cos(time/7.3+1.3));
     const travel=distance/2560;
     const at=(start+travel)%1;
-    renderClouds(at,span,.53+.26*Math.sin(time*.49),(.41+start+.42*travel)%1);
+    renderClouds(at,span,.53+.26*Math.sin(time*.49),(.41+start+.42*travel)%1,time);
   }
   weather.addEventListener('webglcontextlost',event=>event.preventDefault());
   weather.addEventListener('webglcontextrestored',()=>{
     renderClouds=cloudRenderer();
     draw(last);
   });
-  return {load,setScene,setQuality,draw};
+  return {load,setScene,setQuality,setInk,touch,reveal,draw,gpu:!!weather.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false})};
 }
