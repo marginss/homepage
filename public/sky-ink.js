@@ -9,7 +9,23 @@ function SkyInk(surface) {
     [17,17,10,4,10,17,17],[14,17,19,21,25,17,14],
     [14,17,23,21,23,16,15],[4,12,4,4,4,4,14]
   ];
+  // Neighbouring dots in a row are drawn as one stroke.
+  const strokes=alphabet.map(shape=>{
+    const list=[];
+    shape.forEach((bits,j)=>{
+      for(let i=0;i<5;i++) if(bits&(16>>i)) {
+        const start=i;
+        while(i<4 && bits&(16>>(i+1))) i++;
+        list.push([start,j,i-start+1]);
+      }
+    });
+    return list;
+  });
   const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
+  const ease=(lo,hi,v)=>{
+    const t=clamp((v-lo)/(hi-lo),0,1);
+    return t*t*(3-2*t);
+  };
   const hash=(x,y,n)=>{
     const a=43758.5453*Math.sin(127.1*x+311.7*y+74.7*n);
     return a-Math.floor(a);
@@ -39,14 +55,14 @@ function SkyInk(surface) {
   // Read a small copy of the live sky. The canvas is reused between reads.
   let small;
   function sampler(image,w,h) {
-    const sw=Math.ceil(w/6), sh=Math.ceil(h/6);
+    const sw=Math.ceil(w/12), sh=Math.ceil(h/12);
     if(!small || small.canvas.width!==sw || small.canvas.height!==sh) {
       small=canvas(sw,sh,{alpha:false,willReadFrequently:true});
     }
     small.drawImage(image,0,0,sw,sh);
     const data=small.getImageData(0,0,sw,sh).data;
     return (x,y)=>{
-      const k=4*(clamp(y/6|0,0,sh-1)*sw+clamp(x/6|0,0,sw-1));
+      const k=4*(clamp(y/12|0,0,sh-1)*sw+clamp(x/12|0,0,sw-1));
       return [data[k],data[k+1],data[k+2]];
     };
   }
@@ -68,24 +84,21 @@ function SkyInk(surface) {
     const lit=clamp((luma-206)/24,0,1);
     return sky.map((c,i)=>Math.round(c+(255-[62,55,42][i]*lit-c)*cloud));
   }
-  function ink([r,g,b]) {
-    return 'rgba('+r+','+g+','+b+',';
-  }
   function tint([r,g,b]) {
     return 'rgba('+((.35*r+.65*228)|0)+','+((.35*g+.65*246)|0)+','+((.35*b+.65*255)|0)+',';
   }
   function glyph(pen,code,x,y,paint) {
-    const shape=alphabet[code], pitch=tile/(tile>=20 ? 8 : 9);
+    const pitch=tile/(tile>=20 ? 8 : 9);
     const x0=x+(tile-5*pitch)/2, y0=y+(tile-7*pitch)/2;
     pen.fillStyle=paint;
-    for(let j=0;j<7;j++) if(shape[j]) for(let i=0;i<5;i++) {
-      if(shape[j]&(16>>i)) pen.fillRect(x0+i*pitch,y0+j*pitch,pitch+.02,pitch+.02);
-    }
+    for(const [i,j,run] of strokes[code]) pen.fillRect(x0+i*pitch,y0+j*pitch,run*pitch+.02,pitch+.02);
   }
 
   let tile,left,top,cols,rows,scale,cutoff,flow,palette,base,rest,fx;
-  let previous=0, cursor=0, painted=false, sky, sampled=0;
-  const cells=[], ambient=[], blocks=new Map();
+  let previous=0, cursor=0, painted=false, sky, sampled=0, settling=false, box=null;
+  const cells=[], ambient=[], tiles=new Map();
+  // Move a value toward its target. Marks appear quickly and leave slowly.
+  const follow=(v,target,dt,rise,fall)=>v+(target-v)*-Math.expm1(-dt/(target>v ? rise : fall));
 
   function buildGrid(w,h,weather) {
     const zoom=Math.max(w/PLATE_W,h/PLATE_H);
@@ -112,7 +125,7 @@ function SkyInk(surface) {
       let value=fade*clamp((luma-.12)/(.65-.12),0,1)*(1-green);
       if(green<.35 && fade>.12) value=Math.max(value,fade*(.65+.2*luma)*(1-green));
       mask[k]=value;
-      cells.push({x,y,i,j,k,luma,green,elevation,rgb,code:0});
+      cells.push({x,y,i,j,k,luma,green,elevation,rgb,code:0,alpha:0,shown:0,glow:0});
     }
     // 3x3 dilation mask around active sky cells.
     for(const c of cells) {
@@ -137,23 +150,27 @@ function SkyInk(surface) {
     flow=SkyFlow(w,h,coarse,{cols,rows,left,top,tile,air,cutoff});
   }
 
+  // Resting characters breathe slowly. One fades out before it changes, so a
+  // new character never pops in. Those few are redrawn on every step.
   function paintAmbient(time,initial=false) {
     const count=initial ? ambient.length : Math.ceil(ambient.length/(coarse?15:7.5));
+    const extent=Math.ceil(tile)+1;
     let changed=false;
-    for(let i=0;i<count;i++) {
-      const c=ambient[cursor++%ambient.length];
-      const phase=time/c.period+c.phase;
-      const cycle=Math.floor(phase+.25);
-      const light=1.15*Math.fround(.72)*(.75+.25*Math.sin(6.2832*phase));
-      const alpha=initial ? light : Math.round(light*40)/40;
-      if(c.cycle===cycle && c.alpha===alpha) continue;
+    for(let i=0;i<ambient.length;i++) {
+      const c=ambient[i];
+      const phase=time/c.period+c.phase, turn=phase+.25, cycle=Math.floor(turn);
+      const away=Math.min(turn-cycle,cycle+1-turn)*c.period;
+      const turning=away<.7;
+      if(!turning && (i-cursor+ambient.length)%ambient.length>=count) continue;
+      const alpha=.828*(.75+.25*Math.sin(6.2832*phase))*ease(0,.7,away);
+      if(c.cycle===cycle && Math.abs(c.alpha-alpha)<.008) continue;
       c.cycle=cycle; c.alpha=alpha;
-      const code=clamp(c.code+Math.round(4*(hash(c.k,cycle,4)-.5)),1,10);
-      const extent=Math.ceil(tile)+1;
+      c.shown=clamp(c.code+Math.round(4*(hash(c.k,cycle,4)-.5)),1,10);
       rest.clearRect(Math.floor(c.x),Math.floor(c.y),extent,extent);
-      glyph(rest,code,c.x,c.y,c.tint+alpha.toFixed(3)+')');
+      if(alpha>.01) glyph(rest,c.shown,c.x,c.y,c.tint+alpha.toFixed(3)+')');
       changed=true;
     }
+    cursor=(cursor+count)%Math.max(1,ambient.length);
     if(changed) {
       base.clearRect(0,0,base.canvas.width,base.canvas.height);
       base.drawImage(rest.canvas,0,0,base.canvas.width,base.canvas.height);
@@ -161,81 +178,136 @@ function SkyInk(surface) {
     return changed;
   }
 
-  function paintScramble() {
-    const beat=Math.floor(20*flow.time);
-    for(const c of cells) {
-      const strength=flow.heat[c.k];
-      if(strength<.02) continue;
-      const x=Math.round(c.x), y=Math.round(c.y);
-      const w=Math.round(left+(c.i+1)*tile)-x, h=Math.round(top+(c.j+1)*tile)-y;
-      ctx.clearRect(x,y,w,h);
-      if(!c.code && hash(c.i,c.j,5)>c.chance) continue;
-      const code=c.code && hash(c.i,c.j,beat)>1.25*strength
-        ? c.code : 1+Math.floor(10*hash(c.i+1.37*beat,c.j,3));
-      const alpha=Math.min(1,(.7+.3*strength)*c.response);
-      glyph(ctx,code,x,y,ink(mark(palette(x+w/2,y+h/2),.72))+alpha+')');
+  // Colours only change when the sky is sampled again, so keep them per cell.
+  function colours(cell,x,y) {
+    if(cell.stamp!==sampled) {
+      const rgb=palette(x,y);
+      cell.stamp=sampled;
+      cell.letterInk='rgb('+mark(rgb,.74)+')';
+      cell.blockInk='rgb('+mark(rgb,.18)+')';
+      cell.dotInk='rgb('+mark(rgb,.12,1.18)+')';
     }
+    return cell;
   }
 
-  function paintParticles() {
+  // Under the pointer every cell runs through characters on its own beat and
+  // each one melts into the next. The resting character returns the same way.
+  function paintScramble(dt) {
+    for(const c of cells) {
+      const heat=flow.heat[c.k];
+      if(!heat && !c.glow) continue;
+      c.glow=follow(c.glow,heat,dt,.07,.16);
+      if(c.glow<.012 && !heat) { c.glow=0; continue; }
+      settling=true;
+      if(!c.code && hash(c.i,c.j,5)>c.chance) continue;
+      const x=Math.round(c.x), y=Math.round(c.y);
+      const w=Math.round(left+(c.i+1)*tile)-x, h=Math.round(top+(c.j+1)*tile)-y;
+      const mix=ease(.02,.55,c.glow);
+      ctx.clearRect(x,y,w,h);
+      if(c.shown && mix<1) {
+        ctx.globalAlpha=c.alpha*(1-mix);
+        glyph(ctx,c.shown,c.x,c.y,c.tint+'1)');
+      }
+      const beat=flow.time*6.5+hash(c.k,2,6), n=Math.floor(beat), fade=ease(.45,1,beat-n);
+      const alpha=mix*Math.min(1,(.7+.3*c.glow)*c.response);
+      const paint=colours(c,x+w/2,y+h/2).letterInk;
+      const code=m=>1+Math.floor(10*hash(c.i+1.37*m,c.j,3));
+      ctx.globalAlpha=alpha*(1-fade);
+      if(fade<1) glyph(ctx,code(n),x,y,paint);
+      ctx.globalAlpha=alpha*fade;
+      if(fade>0) glyph(ctx,code(n+1),x,y,paint);
+    }
+    ctx.globalAlpha=1;
+  }
+
+  function paintParticles(dt) {
     const highlights=flow.highlights();
-    const side=Math.max(3,Math.round(.3*tile));
-    fx.clearRect(0,0,surface.width/scale,surface.height/scale);
+    const side=Math.max(3,.3*tile);
+    // Clear and blur only the part of the sky that holds the trail.
+    if(box) fx.clearRect(box[0],box[1],box[2]-box[0],box[3]-box[1]);
+    box=null;
+    const cover=(x,y,w,h)=>{
+      if(!box) box=[x,y,x+w,y+h];
+      else {
+        box[0]=Math.min(box[0],x); box[1]=Math.min(box[1],y);
+        box[2]=Math.max(box[2],x+w); box[3]=Math.max(box[3],y+h);
+      }
+    };
     for(let j=0;j<rows && top+(j+.5)*tile<cutoff;j++) for(let i=0;i<cols;i++) {
       const x=left+(i+.5)*tile, y=top+(j+.5)*tile;
       const {ink,light}=highlights(x,y);
+      if(ink<.01 && light<.02) continue;
+      // The ordered threshold decides when a dot starts to grow.
       const threshold=(bayer[(i&7)*8+(j&7)]+.5)/64;
-      let alpha, lift;
-      if(light>ink && threshold<.5*light) {
-        alpha=light>=.5 ? .62 : .44;
-        lift=light>=.5 ? .18 : .13;
-      } else if(threshold<.95*ink) {
-        alpha=ink>=.5 ? .5 : .36;
-        lift=ink>=.5 ? .11 : .07;
-      } else continue;
-      fx.fillStyle='rgba('+mark(palette(x,y),lift,1.18)+','+alpha+')';
-      fx.fillRect(Math.round(x-side/2),Math.round(y-side/2),side,side);
+      const wake=ease(0,.22,.95*ink-threshold), flash=ease(0,.22,.5*light-threshold);
+      const grow=Math.max(wake,flash);
+      if(grow<.02) continue;
+      const alpha=Math.max(wake*(.34+.18*ink),flash*(.42+.22*light));
+      const size=side*(.45+.55*grow);
+      fx.globalAlpha=alpha;
+      fx.fillStyle=colours(cells[j*cols+i],x,y).dotInk;
+      fx.fillRect(x-size/2,y-size/2,size,size);
+      cover(x-side,y-side,2*side,2*side);
     }
 
-    // Quarter of the particles are characters. All other particles share one
-    // colour tile per location, with the strongest opacity winning each frame.
-    blocks.clear();
+    // Particles light up the cell they cross. A quarter of them carry a
+    // character. Cells follow with a delay, so a particle glides across the
+    // grid instead of jumping from one cell to the next.
+    for(const cell of tiles.values()) cell.block=cell.letter=0;
     for(const p of flow.drops) {
       const t=p.age/p.life, a=(1-t)*(t<.1 ? t/.1 : 1);
       const i=Math.floor((p.x-left)/tile), j=Math.floor((p.y-top)/tile);
-      if(p.code) {
-        const x=Math.round(left+i*tile), y=Math.round(top+j*tile);
-        const color=mark(palette(x+tile/2,y+tile/2),.76);
-        glyph(fx,p.code,x,y,ink(color)+(.85*a).toFixed(3)+')');
-      } else {
-        const index=(j+64)*8192+(i+64);
-        if(!blocks.has(index) || blocks.get(index)<a) blocks.set(index,a);
+      const index=(j+64)*8192+(i+64);
+      let cell=tiles.get(index);
+      if(!cell) tiles.set(index,cell={i,j,block:0,letter:0,code:0,b:0,l:0});
+      if(!p.code) cell.block=Math.max(cell.block,a);
+      else if(a>cell.letter) {
+        cell.letter=a;
+        if(cell.l<.05) cell.code=p.code;
       }
     }
-    for(const [index,a] of blocks) {
-      const i=index%8192-64, j=Math.floor(index/8192)-64;
-      const x=Math.round(left+i*tile), y=Math.round(top+j*tile);
-      const w=Math.round(left+(i+1)*tile)-x, h=Math.round(top+(j+1)*tile)-y;
-      const color=mark(palette(x+w/2,y+h/2),.18);
-      fx.fillStyle='rgba('+color+','+(.55*a).toFixed(3)+')';
-      fx.fillRect(x,y,w,h);
+    for(const [index,cell] of tiles) {
+      cell.b=follow(cell.b,cell.block,dt,.06,.2);
+      cell.l=follow(cell.l,cell.letter,dt,.06,.2);
+      if(!cell.block && !cell.letter && cell.b<.012 && cell.l<.012) { tiles.delete(index); continue; }
+      settling=true;
+      const x=Math.round(left+cell.i*tile), y=Math.round(top+cell.j*tile);
+      const w=Math.round(left+(cell.i+1)*tile)-x, h=Math.round(top+(cell.j+1)*tile)-y;
+      colours(cell,x+w/2,y+h/2);
+      cover(x-1,y-1,w+2,h+2);
+      if(cell.b>.01) {
+        fx.globalAlpha=.55*cell.b;
+        fx.fillStyle=cell.blockInk;
+        fx.fillRect(x,y,w,h);
+      }
+      if(cell.l>.01 && cell.code) {
+        fx.globalAlpha=.85*cell.l;
+        glyph(fx,cell.code,x,y,cell.letterInk);
+      }
     }
+    fx.globalAlpha=1;
+    if(!box) return;
+    box=[Math.max(0,Math.floor(box[0])-2),Math.max(0,Math.floor(box[1])-2),Math.ceil(box[2])+2,Math.ceil(box[3])+2];
+    const px=Math.round(box[0]*scale), py=Math.round(box[1]*scale);
+    const pw=Math.min(surface.width,Math.ceil(box[2]*scale))-px, ph=Math.min(surface.height,Math.ceil(box[3]*scale))-py;
+    if(pw<1 || ph<1) return;
     ctx.save();
     ctx.resetTransform();
     ctx.beginPath();
     ctx.rect(0,0,surface.width,cutoff*scale);
     ctx.clip();
     if(!coarse) ctx.filter='blur('+(.35*scale)+'px)';
-    ctx.drawImage(fx.canvas,0,0);
+    ctx.drawImage(fx.canvas,px,py,pw,ph,px,py,pw,ph);
     ctx.restore();
   }
 
-  function paint(active) {
+  function paint(active,dt=0) {
     ctx.clearRect(0,0,surface.width/scale,surface.height/scale);
     ctx.drawImage(base.canvas,0,0);
+    settling=false;
     if(active) {
-      paintScramble();
-      paintParticles();
+      paintScramble(dt);
+      paintParticles(dt);
     }
     painted=active;
   }
@@ -257,7 +329,9 @@ function SkyInk(surface) {
     base.imageSmoothingQuality='medium';
     fx=canvas(surface.width,surface.height);
     fx.scale(scale,scale);
+    box=null;
     cursor=previous=0;
+    tiles.clear();
     paintAmbient(0,true);
     paint(false);
   }
@@ -266,18 +340,20 @@ function SkyInk(surface) {
     const dt=previous ? Math.min(.05,Math.max(0,(now-previous)/1000)) : 0;
     previous=now;
     if(dt) flow.advance(dt);
-    const active=flow.active();
+    const active=flow.active() || settling;
     // The clouds drift, so refresh their colours while a trail is visible.
     // The sky was drawn earlier in this frame and can still be read.
     if(active && skyFrame && now-sampled>200) {
       palette=sampler(sky.weather,sky.w,sky.h*.8);
       sampled=now;
     }
-    if((ambientFrame && paintAmbient(time)) || active || painted) paint(active);
+    if((ambientFrame && paintAmbient(time)) || active || painted) paint(active,dt);
   }
   function reset() {
     if(!flow) return;
     flow.reset();
+    tiles.clear();
+    for(const c of cells) c.glow=0;
     previous=0;
     if(painted) paint(false);
   }
