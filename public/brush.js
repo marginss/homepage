@@ -16,7 +16,7 @@ const GrassBrush = (() => {
       for (const key of ["x", "y", "vx", "vy", "tipX", "tipY", "leanX", "leanY", "turn", "omega"]) {
         this[key] = new Float32Array(count);
       }
-      this.texture = new Uint8Array(3 * count).fill(128);
+      this.texture = new Float32Array(3 * count);
       this.dirty = true;
       // Tall foreground blades take a little longer to right themselves.
       for (let j = this.first; j < this.rows; j++) {
@@ -41,7 +41,7 @@ const GrassBrush = (() => {
       for (const a of [this.x, this.y, this.vx, this.vy, this.tipX, this.tipY, this.leanX, this.leanY, this.turn]) {
         a.fill(0);
       }
-      this.texture.fill(128);
+      this.texture.fill(0);
       this.dirty = true;
       this.active = false;
     }
@@ -72,8 +72,8 @@ const GrassBrush = (() => {
           const drag = -Math.expm1(-grip * weight * weight);
           const ax = target * (dx - side * dy) - this.x[k];
           const ay = target * (dy + side * dx) - this.y[k];
-          this.vx[k] += (26 * ax - this.vx[k]) * drag;
-          this.vy[k] += (26 * ay - this.vy[k]) * drag;
+          this.vx[k] += (38 * ax - this.vx[k]) * drag;
+          this.vy[k] += (38 * ay - this.vy[k]) * drag;
         }
       }
     }
@@ -140,11 +140,11 @@ const GrassBrush = (() => {
         leanY[k] = norm * y[k];
         const twist = 1.28 * (tipX[k] - 0.36 * tipY[k]);
         turn[k] = twist / Math.sqrt(1 + twist * twist);
-        texture[3 * k] = Math.round(128 + 127 * leanX[k]);
-        texture[3 * k + 1] = Math.round(128 + 127 * leanY[k]);
-        texture[3 * k + 2] = Math.round(128 + 127 * turn[k]);
+        texture[3 * k] = leanX[k];
+        texture[3 * k + 1] = leanY[k];
+        texture[3 * k + 2] = turn[k];
         if (!moving && (Math.abs(x[k]) + Math.abs(y[k]) + Math.abs(tipX[k]) + Math.abs(tipY[k]) +
-            (Math.abs(vx[k]) + Math.abs(vy[k])) / this.omega[k] > 0.005)) moving = true;
+            (Math.abs(vx[k]) + Math.abs(vy[k])) / this.omega[k] > 0.0015)) moving = true;
       }
       if (!moving) return this.reset();
       this.dirty = true;

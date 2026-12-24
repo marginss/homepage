@@ -12,7 +12,7 @@ function MeadowField(canvas) {
     uniform vec2 screen, grid;
     uniform sampler2D ridge, brush, air;
     uniform float t;
-    vec3 touch(vec2 p) { return (texture(brush,p/grid).rgb*255.-128.)/127.; }
+    vec3 touch(vec2 p) { return texture(brush,p/grid).rgb; }
     float crest(float u) { return texture(ridge,vec2(u,.5)).r; }
     float hash(float n) { return fract(sin(n*91.17)*43758.5453); }
     // Wind now, gust, wind a moment ago and sunlight at one spot of the hill.
@@ -588,7 +588,7 @@ function MeadowField(canvas) {
     clock=time;
     if(brush.dirty) {
       gl.activeTexture(gl.TEXTURE0+BRUSH);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,brush.cols,brush.rows,0,gl.RGB,gl.UNSIGNED_BYTE,brush.texture);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB16F,brush.cols,brush.rows,0,gl.RGB,gl.FLOAT,brush.texture);
       brush.dirty=false;
     }
     gl.bindFramebuffer(gl.FRAMEBUFFER,skyMap);

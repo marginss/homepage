@@ -7,13 +7,13 @@
   let reduced=reduce.matches;
   const brushConfig = {
     radius: .11, minRadius: 56, maxRadius: 145,
-    frequency: 1.28, damping: .47, spread: 1.48, tipDelay: .08,
+    frequency: 1.75, damping: .40, spread: 1.48, tipDelay: .05,
     part: .27
   };
 
   let landscape, brush, area, pointer=null, contact=null;
   let gust=null;
-  let tick=0, time=0, previous=0, due=0, raf=0, pixelRatio=0;
+  let cloudy=0, time=0, previous=0, due=0, raf=0, pixelRatio=0;
   const strokes=[];
   const weather=world.querySelector('.weather');
   const field=MeadowField(world.querySelector('.field'));
@@ -24,8 +24,8 @@
   // share of the blades, grass samples, lowest sampling ratio, sky samples,
   // size of the blade pass, milliseconds between two steps of the wind.
   const LEVELS=[
-    [1,2900000,1,5200000,1,1000/30],[.7,2000000,1,3000000,.85,1000/30],
-    [.5,1600000,.8,2200000,.75,1000/30],[.35,1100000,.6,1400000,.65,1000/24]
+    [1,2900000,1,5200000,1,0],[.7,2000000,1,3000000,.85,1000/60],
+    [.5,1600000,.8,2200000,.75,1000/60],[.35,1100000,.6,1400000,.65,1000/30]
   ];
   let level=field.modest ? 2 : 0;
   function apply() {
@@ -105,9 +105,9 @@
     raf=0;
     if (reduced || document.hidden) return;
     watch(now);
-    const ambient=now+.6>=due;
+    const ambient=now+3>=due;
     // A trail redraws the sky on every refresh. Without one the clouds crawl,
-    // so every second step of the wind is enough.
+    // so fifteen steps a second are enough.
     let fresh=sky.gpu && ink.step(now);
     if (gust) blow(now);
     if (ambient || brush.active || strokes.length) {
@@ -118,7 +118,7 @@
       if (ambient) {
         due+=interval;
         if (due<=now) due=now+interval;
-        if (tick++%2===0) fresh=true;
+        if (now>=cloudy) { fresh=true; cloudy=now+66; }
       }
       field.draw(time);
     }
@@ -148,9 +148,9 @@
   const motion={speed:0,push:0};
   function effort(distance,seconds) {
     const before=motion.speed;
-    motion.speed+=(distance/seconds-before)*-Math.expm1(-seconds/.07);
+    motion.speed+=(distance/seconds-before)*-Math.expm1(-seconds/.03);
     const gain=Math.max(0,motion.speed-before)/seconds;
-    motion.push+=(gain-motion.push)*-Math.expm1(-seconds/.05);
+    motion.push+=(gain-motion.push)*-Math.expm1(-seconds/.03);
     return -Math.expm1(-((motion.speed/900)**1.45+motion.push/26000*Math.min(1,motion.speed/300)));
   }
   function sample(event) {
