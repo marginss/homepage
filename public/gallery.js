@@ -128,6 +128,11 @@
     return {card, info, link, choose, video, pose: null};
   });
 
+  // The close button lines up with the card, whatever size it ends up with.
+  new ResizeObserver(() => {
+    if (cards[0].card.offsetWidth) panel.style.setProperty('--card', cards[0].card.offsetWidth + 'px');
+  }).observe(cards[0].card);
+
   let selected = 0, grid = false, drag = null;
   let blockClick = false;
 

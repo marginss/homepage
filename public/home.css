@@ -85,7 +85,7 @@
 }
 #close-projects {
   position: absolute;
-  top: 14px;
+  top: 19px;
   right: 0;
   display: grid;
   place-items: center;
@@ -400,6 +400,13 @@
   .visit { padding: 0 16px; }
   .visit-secondary { padding: 0 10px; }
   .visit-secondary svg:last-child { display: none; }
+}
+/* The close button sits above the right edge of the card. It keeps clear of the
+   title when the card is narrow. */
+@container window (min-width: 601px) {
+  .toolbar:not(:has([data-view="grid"][aria-pressed="true"])) #close-projects {
+    right: max(0px, (100% - max(520px, var(--card, 100%))) / 2);
+  }
 }
 @container window (max-width: 600px) {
   .toolbar { min-height: 64px; padding: 6px 56px 0 4px; justify-content: space-between; gap: 10px; }
