@@ -478,9 +478,9 @@
   stage.addEventListener('wheel', event => {
     if (grid || drag || event.ctrlKey) return;
     const unit = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? 240 : 1;
-    const dx = event.deltaX * unit;
-    const dy = event.deltaY * unit;
-    const delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+    // Vertical scrolling opens and closes the projects, see home.js.
+    if (Math.abs(event.deltaY) >= Math.abs(event.deltaX)) return;
+    const delta = event.deltaX * unit;
     if (!delta) return;
     event.preventDefault();
 

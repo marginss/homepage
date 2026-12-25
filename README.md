@@ -7,7 +7,8 @@ Source code for [marginss.com](https://marginss.com), a personal homepage set in
 - Around 56,000 individually drawn blades of grass on a large desktop window, with wind, flowers and drifting cloud shadows
 - Grass that bends with the speed and force of the pointer
 - A painted sky with an interactive layer of ASCII characters
-- A project gallery with stack and grid views, usable by mouse, touch and keyboard
+- A project gallery that opens when you scroll down and closes when you scroll up
+- Stack and grid views, usable by mouse, touch and keyboard
 - Fallbacks for browsers without WebGL2 and support for reduced motion
 
 ## Run locally
