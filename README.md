@@ -27,16 +27,17 @@ Projects are listed in `public/projects.js`:
   title: "Night Ride",
   url: "https://marginss.com/nightride/",
   github: "https://github.com/marginss/night-ride",
-  category: "WebGL2 · Web Audio",
-  description: "An endless moonlit panorama drifting through 400 nocturnal scenes.",
-  image: "previews/night-ride-cover.webp",
-  video: "previews/night-ride-1600.mp4",
-  videoSmall: "previews/night-ride-960.mp4",
+  category: "Spotify · Workers AI · WebGL2",
+  description: "Play a song on Spotify and ride through a pixel-art world made just for it.",
+  note: "Spotify access is by invitation for now.",
+  image: "previews/night-ride-songs.webp",
+  video: "previews/night-ride-songs-1600.mp4",
+  videoSmall: "previews/night-ride-songs-960.mp4",
   accent: "#6c7be0"
 }
 ```
 
-Only `title` and `url` are required. `video` is an optional muted loop, and `videoSmall` is a lighter version for phones. Clips load when the gallery opens. Visitors who use reduced motion or data saver see `image` instead.
+Only `title` and `url` are required. `note` adds a small line below the description. `video` is an optional muted loop, and `videoSmall` is a lighter version for phones. Clips load when the gallery opens. Visitors who use reduced motion or data saver see `image` instead.
 
 ## How it works
 

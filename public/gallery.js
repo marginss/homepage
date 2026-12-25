@@ -85,7 +85,7 @@
     const tone = /^#[\da-f]{6}$/i.test(item.accent) ? item.accent : palette[index % palette.length];
     card.style.setProperty('--tone', tone);
     card.querySelector('h3').textContent = item.title;
-    for (const [selector, value] of [['.subtitle', item.category], ['.description', item.description]]) {
+    for (const [selector, value] of [['.subtitle', item.category], ['.description', item.description], ['.note', item.note]]) {
       const row = card.querySelector(selector);
       if (value) row.textContent = value;
       else row.remove();

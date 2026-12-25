@@ -183,7 +183,7 @@
   pointer-events: auto;
 }
 [data-view="stack"] .project {
-  --caption: 212px; /* text and margins */
+  --caption: 266px; /* text and margins */
   --dock: 60px;
   --shape: 1.6;
   grid-area: 1 / 1;
@@ -267,7 +267,7 @@
 }
 .subtitle { font-size: 15px; color: var(--ink-soft); }
 .description {
-  max-width: 62ch;
+  max-width: 76ch;
   margin-top: 6px;
   font-size: 16px;
   line-height: 1.5;
@@ -276,9 +276,10 @@
 [data-view="stack"] .description {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 4;
+  -webkit-line-clamp: 9;
   overflow: hidden;
 }
+.note { margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--ink-soft); }
 .project-actions {
   display: flex;
   flex-wrap: wrap;
@@ -392,7 +393,7 @@
 @container gallery (max-width: 600px) {
   [data-view="grid"] .project-stage { grid-template-columns: minmax(0, 1fr); padding-inline: 4px; }
   .project { --margin: 10px; }
-  [data-view="stack"] .project { --caption: 262px; --shape: 1.6; width: min(400px, 90cqw); }
+  [data-view="stack"] .project { --caption: 390px; --shape: 1.6; width: min(400px, 90cqw); }
   [data-view="stack"] .project-art { aspect-ratio: auto; height: min(calc((90cqw - 20px) / var(--shape)), 280px, max(96px, 100cqh - var(--caption) - var(--dock))); }
   .project h3 { font-size: 23px; }
   .project-actions { flex-wrap: nowrap; gap: 4px; }
@@ -415,6 +416,7 @@
 }
 /* Short windows turn the print on its side */
 @container gallery (max-width: 600px) and (max-height: 480px) {
+  .project-art img, .project-art video { object-position: 50% 100%; }
   [data-view="stack"] .project-info { padding-top: 10px; }
   [data-view="stack"] .description { -webkit-line-clamp: 3; margin-top: 2px; font-size: 15px; line-height: 1.4; }
   [data-view="stack"] .project-actions { padding-top: 8px; }
