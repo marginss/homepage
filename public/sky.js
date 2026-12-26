@@ -127,10 +127,11 @@ function MeadowSky(weather,ridges) {
       }
       // Characters rest in their cells and breathe. Now and then one comes loose,
       // trickles down a few rows at its own pace and melts away. A new one then
-      // appears where it started. A falling one can come from any cell above.
+      // appears where it started. More of them fall near the bottom than at the
+      // top. A falling one can come from any cell above.
       vec3 rest(vec3 c,vec2 spot) {
         vec2 cell=floor(spot);
-        for(float up=0.;up<7.;up++) {
+        for(float up=0.;up<9.;up++) {
           float row=cell.y-up;
           if(row<0.) break;
           vec4 trait=texelFetch(still,ivec2(cell.x,row),0);
@@ -138,12 +139,12 @@ function MeadowSky(weather,ridges) {
           if(code==0.) continue;
           float id=cell.x+row*view.z, period=8.+8.*trait.b;
           float phase=clock.x/period+trait.g, turn=phase+.25, cycle=floor(turn);
-          bool loose=hash(id+.5,cycle)<.13;
+          bool loose=hash(id+.5,cycle)<mix(.04,.75,smoothstep(.1,.85,row/view.w));
           if(up>0. && !loose) continue;
           float age=turn-cycle, fallen=0., melt=.7;
           if(loose) {
             float a=hash(id,cycle+.3), b=hash(id+.2,cycle), wait=.1+.4*a;
-            fallen=(1.+4.9*b*b)*pow(max(0.,age-wait)/(1.-wait),1.2+1.2*hash(id+.8,cycle));
+            fallen=1.3*(1.+4.9*b*b)*pow(max(0.,age-wait)/(1.-wait),1.2+1.2*hash(id+.8,cycle));
             melt=1.5+2.*a;
           }
           vec2 local=spot-vec2(cell.x,row+fallen);
@@ -153,7 +154,7 @@ function MeadowSky(weather,ridges) {
           float at=row+fallen, low=floor(at);
           float glow=mix(texelFetch(live,ivec2(cell.x,min(low,view.w-1.)),0).r,texelFetch(live,ivec2(cell.x,min(low+1.,view.w-1.)),0).r,at-low);
           a*=1.-smoothstep(.02,.55,glow);
-          if(loose) a*=1.-smoothstep(.52,.68,uv.y);
+          if(loose) a*=1.-smoothstep(.60,.74,uv.y);
           if(a<=0.) continue;
           a*=letter(clamp(code+floor(4.*(hash(id,cycle)-.5)+.5),1.,10.),local*grid.z);
           if(a<=0.) continue;
