@@ -106,8 +106,9 @@
     if (reduced || document.hidden) return;
     watch(now);
     const ambient=now+3>=due;
-    // A trail redraws the sky on every refresh. Without one the clouds crawl,
-    // so fifteen steps a second are enough.
+    // A trail redraws the sky on every refresh. Without one the falling
+    // characters set the pace: every step of the wind, or half of them on
+    // lighter levels. The plain canvas sky only has slow clouds to move.
     let fresh=sky.gpu && ink.step(now);
     if (gust) blow(now);
     if (ambient || brush.active || strokes.length) {
@@ -118,7 +119,7 @@
       if (ambient) {
         due+=interval;
         if (due<=now) due=now+interval;
-        if (now>=cloudy) { fresh=true; cloudy=now+66; }
+        if (now>=cloudy) { fresh=true; cloudy=now+(sky.gpu ? level<2 ? 0 : 30 : 66); }
       }
       field.draw(time);
     }

@@ -125,6 +125,24 @@ function MeadowSky(weather,ridges) {
         float lit=clamp((255.*dot(c,vec3(.2126,.7152,.0722))-206.)/24.,0.,1.);
         return mix(blue,1.-vec3(.243,.216,.165)*lit,cloud);
       }
+      // Characters that came loose and fall like snow. The sky is split into
+      // lanes, and every lane into slots that sink with at most one flake each.
+      vec3 snow(vec3 c,float scale,float lane,float pace,float strength) {
+        float low=1.-smoothstep(.50,.72,uv.y);
+        if(low<=0.) return c;
+        vec2 p=(uv*view.xy-grid.xy)/(grid.z*scale);
+        float column=floor(p.x/2.4), own=hash(column,lane);
+        p.y+=300.*own-pace*(.75+.5*own)*clock.x;
+        float slot=floor(p.y/7.), id=column+37.*lane;
+        if(hash(id,slot)>.62) return c;
+        float a=hash(id+.5,slot), b=hash(id,slot+.5);
+        vec2 middle=vec2(1.2+.65*sin(clock.x*(.5+.5*a)+6.2832*b),1.+5.*a);
+        vec2 local=p-vec2(column*2.4,slot*7.)-middle+.5;
+        if(any(lessThan(local,vec2(0.))) || any(greaterThan(local,vec2(1.)))) return c;
+        float ink=letter(1.+floor(6.*b*.999),local*grid.z);
+        if(ink<=0.) return c;
+        return mix(c,mark(air(uv),.86),strength*low*ink*grid.w);
+      }
       void main() {
         vec3 t=texelFetch(bayer,ivec2(gl_FragCoord.xy)&7,0).rgb;
         vec3 c=18./255.*floor(air(uv)*255./18.+t);
@@ -160,6 +178,11 @@ function MeadowSky(weather,ridges) {
               if(glow.a>0.) c=mix(c,mark(behind,.74),.85*glow.a*letter(1.+floor(10.*hash(id,7.)),local)*grid.w);
             }
           }
+        }
+        if(grid.w>0.) {
+          c=snow(c,.8,1.,1.5,.55);
+          c=snow(c,1.15,2.,2.,.8);
+          c=snow(c,1.6,3.,2.5,.95);
         }
         pixel=vec4(c,1.);
       }`);
