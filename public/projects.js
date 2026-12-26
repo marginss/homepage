@@ -4,7 +4,7 @@ const projects = [
     url: "https://marginss.com/nightride/",
     github: "https://github.com/marginss/night-ride",
     category: "YouTube · Workers AI · WebGL2",
-    description: "Paste a YouTube playlist and ride through a pixel-art world made for each song. Genre, mood and tempo set the place, light and weather, and the scene changes as the lyrics tell their story. Skip songs from the ride, or sing along with the lyrics.",
+    description: "Paste a YouTube playlist and ride through a pixel-art world made for each song.",
     note: "No account needed. Desktop only.",
     image: "previews/night-ride-songs.webp",
     video: "previews/night-ride-songs-1600.mp4",
