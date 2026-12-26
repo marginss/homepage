@@ -121,6 +121,8 @@
       /* Natural letter proportions, rooted just below the ridge. */
       .word { left: 3.5%; width: 93%; height: min(24.8vw, 40%); transform: translateY(-77%); }
     }
+    /* The hill is flatter on tall screens, so the name can stand higher. */
+    @media (max-width: 640px) and (max-aspect-ratio: 3/4) { .word { transform: translateY(-88%); } }
     @media (max-height: 260px) { .word { height: 29%; } }
     /* Opening the projects lowers the name behind the hill to clear the sky. */
     .projects-open .word { transform: translateY(8%); }
@@ -139,6 +141,8 @@
       <canvas class="ridges"></canvas>
       <svg class="word" viewBox="0 -190 1000 260" preserveAspectRatio="none">
         <text x="-17" y="0" textLength="1029" lengthAdjust="spacingAndGlyphs">marginss</text>
+        <!-- Longer legs for m, r, i and n, so their flat ends stay in the grass. -->
+        <path d="M0.5-8h33.5v24h-33.5zM80-8h30.5v24h-30.5zM157-8h33.5v24h-33.5zM347.5-8h33.5v24h-33.5zM575-8h33.5v24h-33.5zM634.5-8h33v24h-33zM718-8h33.5v24h-33.5z"/>
       </svg>
       <canvas class="field"></canvas>
     </div>
