@@ -49,7 +49,7 @@ function MeadowSky(weather,ridges) {
     for(let i=0;i<5;i++) if(bits&(16>>i)) atlas[(j+1)*7*GLYPHS+7*n+i+1]=255;
   }));
 
-  // Character grid: traits per cell and the live glow from sky-ink.js.
+  // Character grid: fixed traits per cell and the live glow from sky-ink.js.
   let ink=null, stale=false, beat=0, shown=0, goal=1;
   function cloudRenderer() {
     const gl=weather.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
@@ -125,39 +125,42 @@ function MeadowSky(weather,ridges) {
         float lit=clamp((255.*dot(c,vec3(.2126,.7152,.0722))-206.)/24.,0.,1.);
         return mix(blue,1.-vec3(.243,.216,.165)*lit,cloud);
       }
-      // How many rows the characters of a column have slid down so far. Every
-      // column has its own pace, which swells and almost comes to rest.
-      float slide(float column,float time) {
-        float own=hash(column,5.), wave=.25+.3*hash(column,6.);
-        return (.55+.75*own)*(time+.85/wave*sin(wave*time+6.2832*hash(column,7.)));
-      }
-      // Values of a column at a height between two rows.
-      vec4 between(sampler2D map,float column,float row) {
-        float low=floor(row);
-        ivec2 a=ivec2(column,clamp(low,0.,view.w-1.)), b=ivec2(column,clamp(low+1.,0.,view.w-1.));
-        return mix(texelFetch(map,a,0),texelFetch(map,b,0),row-low);
-      }
-      // The resting characters. They breathe, slide down their column and melt
-      // away, and the next one starts to fall in their place.
+      // Characters rest in their cells and breathe. Now and then one comes loose,
+      // trickles down a few rows at its own pace and melts away. A new one then
+      // appears where it started. A falling one can come from any cell above.
       vec3 rest(vec3 c,vec2 spot) {
-        float column=floor(spot.x), moved=slide(column,clock.x);
-        float own=floor(spot.y-moved), row=own+moved, id=mod(own,512.);
-        vec4 here=between(still,column,row);
-        float room=smoothstep(0.,.06,here.g-hash(column+.5,id));
-        if(room<=0.) return c;
-        float period=8.+8.*hash(id,column+.3), phase=clock.x/period+hash(id+.7,column), turn=phase+.25;
-        float cycle=floor(turn), away=min(turn-cycle,cycle+1.-turn)*period;
-        float a=.828*(.75+.25*sin(6.2832*phase))*smoothstep(0.,.7,away)*room;
-        a*=1.-smoothstep(.02,.55,between(live,column,row).r);
-        if(a<=0.) return c;
-        // The brightness where a character appeared decides its shape.
-        float born=own+slide(column,clock.x-(turn-cycle)*period);
-        float luma=between(still,column,born).b;
-        float code=clamp(floor(10.*luma+4.4*(hash(column+cycle,id+.4)-.5)+.5),1.,10.);
-        a*=letter(code,(spot-vec2(column,row))*grid.z);
-        if(a<=0.) return c;
-        vec3 behind=air((grid.xy+(vec2(column,row)+.5)*grid.z)/view.xy);
-        return mix(c,.35*behind+.65*vec3(.894,.965,1.),a*grid.w);
+        vec2 cell=floor(spot);
+        for(float up=0.;up<7.;up++) {
+          float row=cell.y-up;
+          if(row<0.) break;
+          vec4 trait=texelFetch(still,ivec2(cell.x,row),0);
+          float code=floor(trait.r*255.+.5);
+          if(code==0.) continue;
+          float id=cell.x+row*view.z, period=8.+8.*trait.b;
+          float phase=clock.x/period+trait.g, turn=phase+.25, cycle=floor(turn);
+          bool loose=hash(id+.5,cycle)<.13;
+          if(up>0. && !loose) continue;
+          float age=turn-cycle, fallen=0., melt=.7;
+          if(loose) {
+            float a=hash(id,cycle+.3), b=hash(id+.2,cycle), wait=.1+.4*a;
+            fallen=(1.+4.9*b*b)*pow(max(0.,age-wait)/(1.-wait),1.2+1.2*hash(id+.8,cycle));
+            melt=1.5+2.*a;
+          }
+          vec2 local=spot-vec2(cell.x,row+fallen);
+          if(local.y<0. || local.y>=1.) continue;
+          // One fades out before it changes.
+          float a=.828*(.75+.25*sin(6.2832*phase))*smoothstep(0.,.7,age*period)*smoothstep(0.,melt,(1.-age)*period);
+          float at=row+fallen, low=floor(at);
+          float glow=mix(texelFetch(live,ivec2(cell.x,min(low,view.w-1.)),0).r,texelFetch(live,ivec2(cell.x,min(low+1.,view.w-1.)),0).r,at-low);
+          a*=1.-smoothstep(.02,.55,glow);
+          if(loose) a*=1.-smoothstep(.52,.68,uv.y);
+          if(a<=0.) continue;
+          a*=letter(clamp(code+floor(4.*(hash(id,cycle)-.5)+.5),1.,10.),local*grid.z);
+          if(a<=0.) continue;
+          vec3 behind=air((grid.xy+(vec2(cell.x,at)+.5)*grid.z)/view.xy);
+          c=mix(c,.35*behind+.65*vec3(.894,.965,1.),a*grid.w);
+        }
+        return c;
       }
       void main() {
         vec3 t=texelFetch(bayer,ivec2(gl_FragCoord.xy)&7,0).rgb;
