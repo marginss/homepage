@@ -73,10 +73,11 @@ function SkyInk(sky) {
       let weight=a<.03 ? 0 : a**1.05*(.55+.45*(1-elevation));
       if(green<.45 && elevation<.6) weight=Math.max(weight,.62*(.6-elevation)/.6*(1-green));
       const rests=weight>.02 && hash(i,j,1)<.75*weight;
-      // Resting character, phase and length of its breath, response to touch.
+      // Still character for the canvas fallback, chance of a character here,
+      // brightness, response to touch.
       if(rests) still[4*k]=clamp(Math.round(10*luma+4.4*(hash(i,j,2)-.5)),1,10);
-      still[4*k+1]=255*hash(k,7,1);
-      still[4*k+2]=255*hash(k,3,9);
+      still[4*k+1]=weight>.02 ? 255*Math.min(1,.75*weight) : 0;
+      still[4*k+2]=255*luma;
       still[4*k+3]=rests || hash(i,j,5)<=1.3*a**1.6 ? 255*Math.min(1,a**1.2) : 0;
     }
     grid={cols,rows,left,top,tile,air,cutoff};

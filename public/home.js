@@ -24,6 +24,7 @@
   reopen.addEventListener('click', () => setOpen(true));
 
   // Scrolling down anywhere opens the projects and scrolling up closes them.
+  // Touch screens use the buttons, so that swipes belong to the grass and sky.
   // The first movement counts, however small it is.
   const isOpen = () => !panel.hidden && !panel.inert;
   const grid = target => target.closest?.('.project-list[data-view="grid"] .project-stage');
@@ -31,7 +32,7 @@
   function turn(down, sure) {
     if (down === isOpen()) return;
     // Trackpads can bounce back a little at the end of a gesture. Ignore that,
-    // but follow a swipe or a clear scroll the other way at once.
+    // but follow a clear scroll the other way at once.
     const now = performance.now();
     if (!sure && now - turned < 500) return;
     turned = now;
@@ -45,32 +46,6 @@
     if (busy) { scrolled = now; return; }
     turn(event.deltaY > 0, event.deltaMode > 0 || Math.abs(event.deltaY) >= 40);
   }, {passive: true});
-
-  // On touch screens a vertical swipe over one percent of the height is enough.
-  let swipe = null;
-  document.addEventListener('touchstart', event => {
-    const touch = event.touches[0];
-    swipe = event.touches.length === 1 && !(grid(event.target)?.scrollTop > 0)
-      ? {x: touch.clientX, y: touch.clientY} : null;
-  }, {passive: true});
-  function follow(touch) {
-    const dx = touch.clientX - swipe.x, dy = touch.clientY - swipe.y;
-    if (Math.max(Math.abs(dx), Math.abs(dy)) < Math.max(6, innerHeight / 100)) return;
-    // A sideways start belongs to the grass, the sky or the project cards.
-    if (Math.abs(dy) > 1.3 * Math.abs(dx)) turn(dy < 0, true);
-    swipe = null;
-  }
-  document.addEventListener('touchmove', event => {
-    if (event.touches.length !== 1) swipe = null;
-    if (swipe) follow(event.touches[0]);
-  }, {passive: true});
-  // Browsers keep the first few pixels of a swipe to themselves, so look again
-  // when the finger lifts. On a control such a small movement is still a tap.
-  document.addEventListener('touchend', event => {
-    if (swipe && !event.target.closest?.('a, button')) follow(event.changedTouches[0]);
-    swipe = null;
-  }, {passive: true});
-  document.addEventListener('touchcancel', () => { swipe = null; }, {passive: true});
 
   document.addEventListener('keydown', event => {
     const plain = !event.defaultPrevented && !event.altKey && !event.ctrlKey && !event.metaKey;

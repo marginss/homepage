@@ -49,7 +49,7 @@ function MeadowSky(weather,ridges) {
     for(let i=0;i<5;i++) if(bits&(16>>i)) atlas[(j+1)*7*GLYPHS+7*n+i+1]=255;
   }));
 
-  // Character grid: fixed traits per cell and the live glow from sky-ink.js.
+  // Character grid: traits per cell and the live glow from sky-ink.js.
   let ink=null, stale=false, beat=0, shown=0, goal=1;
   function cloudRenderer() {
     const gl=weather.getContext('webgl2',{alpha:false,antialias:false,depth:false,stencil:false});
@@ -125,23 +125,39 @@ function MeadowSky(weather,ridges) {
         float lit=clamp((255.*dot(c,vec3(.2126,.7152,.0722))-206.)/24.,0.,1.);
         return mix(blue,1.-vec3(.243,.216,.165)*lit,cloud);
       }
-      // Characters that came loose and fall like snow. The sky is split into
-      // lanes, and every lane into slots that sink with at most one flake each.
-      vec3 snow(vec3 c,float scale,float lane,float pace,float strength) {
-        float low=1.-smoothstep(.50,.72,uv.y);
-        if(low<=0.) return c;
-        vec2 p=(uv*view.xy-grid.xy)/(grid.z*scale);
-        float column=floor(p.x/2.4), own=hash(column,lane);
-        p.y+=300.*own-pace*(.75+.5*own)*clock.x;
-        float slot=floor(p.y/7.), id=column+37.*lane;
-        if(hash(id,slot)>.62) return c;
-        float a=hash(id+.5,slot), b=hash(id,slot+.5);
-        vec2 middle=vec2(1.2+.65*sin(clock.x*(.5+.5*a)+6.2832*b),1.+5.*a);
-        vec2 local=p-vec2(column*2.4,slot*7.)-middle+.5;
-        if(any(lessThan(local,vec2(0.))) || any(greaterThan(local,vec2(1.)))) return c;
-        float ink=letter(1.+floor(6.*b*.999),local*grid.z);
-        if(ink<=0.) return c;
-        return mix(c,mark(air(uv),.86),strength*low*ink*grid.w);
+      // How many rows the characters of a column have slid down so far. Every
+      // column has its own pace, which swells and almost comes to rest.
+      float slide(float column,float time) {
+        float own=hash(column,5.), wave=.25+.3*hash(column,6.);
+        return (.55+.75*own)*(time+.85/wave*sin(wave*time+6.2832*hash(column,7.)));
+      }
+      // Values of a column at a height between two rows.
+      vec4 between(sampler2D map,float column,float row) {
+        float low=floor(row);
+        ivec2 a=ivec2(column,clamp(low,0.,view.w-1.)), b=ivec2(column,clamp(low+1.,0.,view.w-1.));
+        return mix(texelFetch(map,a,0),texelFetch(map,b,0),row-low);
+      }
+      // The resting characters. They breathe, slide down their column and melt
+      // away, and the next one starts to fall in their place.
+      vec3 rest(vec3 c,vec2 spot) {
+        float column=floor(spot.x), moved=slide(column,clock.x);
+        float own=floor(spot.y-moved), row=own+moved, id=mod(own,512.);
+        vec4 here=between(still,column,row);
+        float room=smoothstep(0.,.06,here.g-hash(column+.5,id));
+        if(room<=0.) return c;
+        float period=8.+8.*hash(id,column+.3), phase=clock.x/period+hash(id+.7,column), turn=phase+.25;
+        float cycle=floor(turn), away=min(turn-cycle,cycle+1.-turn)*period;
+        float a=.828*(.75+.25*sin(6.2832*phase))*smoothstep(0.,.7,away)*room;
+        a*=1.-smoothstep(.02,.55,between(live,column,row).r);
+        if(a<=0.) return c;
+        // The brightness where a character appeared decides its shape.
+        float born=own+slide(column,clock.x-(turn-cycle)*period);
+        float luma=between(still,column,born).b;
+        float code=clamp(floor(10.*luma+4.4*(hash(column+cycle,id+.4)-.5)+.5),1.,10.);
+        a*=letter(code,(spot-vec2(column,row))*grid.z);
+        if(a<=0.) return c;
+        vec3 behind=air((grid.xy+(vec2(column,row)+.5)*grid.z)/view.xy);
+        return mix(c,.35*behind+.65*vec3(.894,.965,1.),a*grid.w);
       }
       void main() {
         vec3 t=texelFetch(bayer,ivec2(gl_FragCoord.xy)&7,0).rgb;
@@ -149,19 +165,11 @@ function MeadowSky(weather,ridges) {
         vec2 spot=(uv*view.xy-grid.xy)/grid.z, cell=floor(spot);
         if(grid.w>0. && cell.x>=0. && cell.y>=0. && cell.x<view.z && cell.y<view.w) {
           vec4 trait=texelFetch(still,ivec2(cell),0), glow=texelFetch(live,ivec2(cell),0);
-          float code=floor(trait.r*255.+.5);
-          if(code+glow.r+glow.g+glow.b+glow.a>0.) {
+          c=rest(c,spot);
+          if(glow.r+glow.g+glow.b+glow.a>0.) {
             vec2 local=(spot-cell)*grid.z;
             vec3 behind=air((grid.xy+(cell+.5)*grid.z)/view.xy);
             float id=cell.x+cell.y*view.z, touched=smoothstep(.02,.55,glow.r);
-            if(code>0. && touched<1.) {
-              // Resting characters breathe. One fades out before it changes.
-              float period=8.+8.*trait.b, phase=clock.x/period+trait.g, turn=phase+.25;
-              float cycle=floor(turn), away=min(turn-cycle,cycle+1.-turn)*period;
-              float a=.828*(.75+.25*sin(6.2832*phase))*smoothstep(0.,.7,away)*(1.-touched);
-              float n=clamp(code+floor(4.*(hash(id,cycle)-.5)+.5),1.,10.);
-              c=mix(c,.35*behind+.65*vec3(.894,.965,1.),a*letter(n,local)*grid.w);
-            }
             if(touched>0. && trait.a>0.) {
               // Touched cells run through characters, each melting into the next.
               float run=clock.y+hash(id,2.), n=floor(run), melt=smoothstep(.45,1.,run-n);
@@ -178,11 +186,6 @@ function MeadowSky(weather,ridges) {
               if(glow.a>0.) c=mix(c,mark(behind,.74),.85*glow.a*letter(1.+floor(10.*hash(id,7.)),local)*grid.w);
             }
           }
-        }
-        if(grid.w>0.) {
-          c=snow(c,.8,1.,1.5,.55);
-          c=snow(c,1.15,2.,2.,.8);
-          c=snow(c,1.6,3.,2.5,.95);
         }
         pixel=vec4(c,1.);
       }`);
