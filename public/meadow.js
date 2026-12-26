@@ -25,7 +25,7 @@
   // size of the blade pass, milliseconds between two steps of the wind.
   const LEVELS=[
     [1,2900000,1,5200000,1,0],[.7,2000000,1,3000000,.85,1000/60],
-    [.5,1600000,.8,2200000,.75,1000/60],[.35,1100000,.6,1400000,.65,1000/30]
+    [.36,1700000,.85,2200000,.85,1000/60],[.25,1400000,.75,1400000,.8,1000/30]
   ];
   let level=field.modest ? 2 : 0;
   function apply() {
@@ -36,28 +36,59 @@
   }
   let interval=1000/30;
   apply();
-  // Step down when frames keep arriving late. Never step up again, so the
-  // picture cannot flicker between two levels.
-  let last=0, watched=0, late=0, span=0, settled=0;
+  function change(next) {
+    level=next;
+    apply();
+    sky.setScene(landscape.w,landscape.h);
+    sky.draw(time);
+    if (ink.input) letters();
+    last=0;
+  }
+  // Step down only when frames arrive late for several seconds. Once the
+  // meadow has run smoothly for a while, try the better level again.
+  const best=level, worst=LEVELS.length-1;
+  let last=0, watched=0, late=0, span=0, settled=0, stirred=0;
+  let pace=1000/60, bad=0, good=0, wait=16, trial=0, before=0, origin=level;
   function watch(now) {
     const gap=now-last;
     last=now;
     // Ignore pauses and the busy first moments after loading.
     if (gap>250 || now<settled) { watched=late=span=0; return; }
     watched++;
-    if (gap>22) late++;
+    if (gap>1.32*pace) late++;
     span+=gap;
     if (span<1200) return;
-    if ((late>watched*.25 || span>watched*19) && level<LEVELS.length-1) {
-      level++;
-      apply();
-      const {w,h}=landscape;
-      sky.setScene(w,h);
-      sky.draw(time);
-      if (ink.input) letters();
-      last=0;
-    }
+    const mean=span/watched, slow=late>watched*.25 || mean>1.14*pace;
     watched=late=span=0;
+    if (mean<.9*pace) pace=Math.max(1000/60,mean);
+    if (!slow) {
+      bad=before=0;
+      if (trial) trial--;
+      if (++good>=wait && level>best && now-stirred>2000) {
+        good=0;
+        trial=8;
+        change(level-1);
+      }
+      return;
+    }
+    good=0;
+    if (++bad<(trial || mean>45 ? 2 : 3)) return;
+    bad=0;
+    if (trial) {
+      // The better level is too much. Wait much longer before the next try.
+      trial=0;
+      wait*=4;
+      change(level+1);
+    } else if (level<worst) {
+      if (!before) { before=mean; origin=level; }
+      change(level+1);
+    } else if (mean<36 && !(mean<.9*before)) {
+      // Lighter grass did not help, so something else sets the pace, such as
+      // a battery saver or a slow display. Accept it and keep the detail.
+      pace=mean;
+      if (before) change(origin);
+      before=0;
+    }
   }
   // The grid takes its colours from a freshly drawn sky.
   function letters() {
@@ -138,6 +169,7 @@
       if (event) field.draw(time,true);
     } else {
       previous=performance.now();
+      settled=Math.max(settled,previous+1500);
       due=previous+interval;
       raf=requestAnimationFrame(frame);
     }
@@ -172,6 +204,7 @@
   }
   function stroke(event) {
     if (!landscape || reduced || !event.isPrimary) return;
+    stirred=performance.now();
     if (contact!==null ? contact!==event.pointerId : event.pointerType==='touch') return;
     // The sky emits once per event. Sub-frame samples shape the grass brush.
     const x=(event.clientX-area.left)*landscape.w/area.width;
