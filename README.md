@@ -1,6 +1,8 @@
-# marginss.com
+# Meadow
 
-Source code for [marginss.com](https://marginss.com), a personal homepage set in an animated anime meadow. Built with plain HTML, CSS and JavaScript, without a framework or build step, and hosted on Cloudflare Workers.
+**Archived homepage.** This was [marginss.com](https://marginss.com) until December 2026. It now lives at **[marginss.com/meadow](https://marginss.com/meadow)**, and the current homepage is in [marginss/marginss.com](https://github.com/marginss/marginss.com).
+
+A personal homepage set in an animated anime meadow. Built with plain HTML, CSS and JavaScript, without a framework or build step.
 
 ## Features
 
@@ -17,7 +19,9 @@ Source code for [marginss.com](https://marginss.com), a personal homepage set in
 npx wrangler dev
 ```
 
-Deploy with `npx wrangler deploy`. To host your own copy, change the name and routes in `wrangler.jsonc` first.
+## Where it is hosted
+
+The current homepage's build copies the files from `public/` and serves them under `/meadow`, so this repository no longer deploys to marginss.com. To host your own copy, change the name in `wrangler.jsonc` and run `npx wrangler deploy`.
 
 ## Add a project
 
@@ -51,7 +55,7 @@ Only `title` and `url` are required. `note` adds a small line below the descript
 | `brush.js` | Simulates how the grass bends and recovers |
 | `meadow.js` | Runs the animation loop and handles pointer input |
 | `home.js`, `gallery.js` | Open the project gallery and control its views |
-| `worker.js` | Serves the files, sets caching and handles video range requests |
+| `worker.js` | Serves the files in a standalone copy, sets caching and handles video range requests |
 
 The number of blades follows the window size. Integrated graphics start with a lighter meadow, and any device that cannot keep up for several seconds steps down further by itself. It tries the better level again once everything runs smoothly.
 
